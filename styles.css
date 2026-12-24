@@ -7,3 +7,5 @@
 textarea{font:inherit;width:100%;min-height:100px;border:1px solid #bacdce;border-radius:9px;padding:9px 11px;background:white;color:#142e33;resize:vertical}
 textarea:focus-visible{outline:3px solid #62c6bd;outline-offset:2px}.char-count{text-align:right;margin-top:3px}
 .comments-cell{min-width:180px;max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
+
+.alerts{margin-bottom:16px;display:grid;gap:8px}.km-alert{border:1px solid #e8c278;background:#fff2d6;color:#633b0a;padding:12px 14px;border-radius:11px;font-size:14px}.km-alert small{color:#78561d}.km-alert strong{display:block;font-size:15px;margin-bottom:3px}.alert-unknown{background:#e8f0f0;border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:13px;color:var(--muted)}.alert-note{margin:0}.alerts>button{justify-self:start}.threshold-item{padding:14px 0;border-bottom:1px solid var(--line)}.threshold-item h3{margin:0 0 12px}
