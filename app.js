@@ -26,28 +26,29 @@ const thresholdFor=(v,kind)=>{const n=kind==="adblue"?v.alertAdblueKm:v.alertAnt
 function alertStatus(source=data){
   const results=[];
   for(const v of source.vehicles.filter(v=>v.adblue)){
-    const records=source.operations.filter(o=>o.vehicleId===v.id).sort(order);
-    const current=records.filter(o=>o.odometer!=null).at(-1);
-    if(!current)continue;
+    const records=source.operations.filter(o=>o.vehicleId===v.id&&Number.isFinite(o.odometer)&&o.odometer>=0).sort(order);
+    const current=records.at(-1);
     for(const kind of ["adblue","antiCrystal"]){
       const last=records.filter(o=>o.op==="AdBlue"&&(kind==="adblue"||o.antiCrystal===true)).at(-1);
-      const distance=last&&last.odometer!=null&&current.odometer>=last.odometer?current.odometer-last.odometer:null;
+      const distance=current&&last&&current.odometer>=last.odometer?current.odometer-last.odometer:null;
       const limit=thresholdFor(v,kind);
-      results.push({vehicleId:v.id,name:v.name,kind,limit,distance,odometer:current.odometer,lastKm:last?.odometer??null,lastDate:last?.date??null,overdue:distance!=null&&distance>limit});
+      results.push({vehicleId:v.id,name:v.name,kind,limit,distance,odometer:current?.odometer??null,lastKm:last?.odometer??null,lastDate:last?.date??null,overdue:distance!=null&&distance>limit});
     }
   }
   return results;
 }
 function alertMarkup(){
   const alerts=alertStatus(),overdue=alerts.filter(a=>a.overdue),unknown=alerts.filter(a=>a.distance==null);
-  if(!overdue.length&&!unknown.length)return "";
-  return '<section class="alerts" aria-label="Alertas de kilometraje">'+overdue.map(a=>'<div class="km-alert"><div><strong>⚠ '+esc(a.name)+' — '+(a.kind==="adblue"?"AdBlue":"Anticristalizante")+'</strong><div>'+fmt(a.distance)+' km desde el último registro · umbral '+fmt(a.limit)+' km</div><small>Último registro: '+fmt(a.lastKm)+' km ('+esc(dateFmt(a.lastDate))+') · km actual registrado: '+fmt(a.odometer)+'</small></div></div>').join("")+
+  return '<section class="alerts" aria-label="Alertas de kilometraje">'+
+    (!overdue.length?'<div class="alert-ok">✓ Sin alertas'+(unknown.length?' <span class="muted">(en las operaciones evaluables)</span>':'')+'</div>':"")+
+    overdue.map(a=>'<div class="km-alert"><div><strong>⚠ '+esc(a.name)+' — '+(a.kind==="adblue"?"AdBlue":"Anticristalizante")+'</strong><div>'+fmt(a.distance)+' km desde el último registro con kilometraje · umbral '+fmt(a.limit)+' km</div><small>Último registro: '+fmt(a.lastKm)+' km ('+esc(dateFmt(a.lastDate))+') · km actual registrado: '+fmt(a.odometer)+'</small></div></div>').join("")+
     (unknown.length?'<div class="alert-unknown"><strong>Sin datos para calcular</strong>'+unknown.map(a=>'<div>'+esc(a.name)+' — '+(a.kind==="adblue"?"AdBlue":"Anticristalizante")+': no hay una referencia de kilometraje válida.</div>').join("")+'</div>':"")+
-    '<p class="muted alert-note">Recordatorios por kilometraje registrado; no indican el nivel real ni recomiendan añadir productos.</p><button id="openThresholds" class="secondary" type="button">Umbrales de alertas</button></section>';
+    (overdue.length||unknown.length?'<p class="muted alert-note">Recordatorios por kilometraje registrado; no indican el nivel real ni recomiendan añadir productos.</p><button id="openThresholds" class="secondary" type="button">Umbrales de alertas</button>':"")+'</section>';
 }
+function bindAlertActions(){if($("openThresholds"))$("openThresholds").onclick=()=>navigate("thresholds")}
 function renderThresholds(){
   const vehicles=data.vehicles.filter(v=>v.adblue);
-  $("content").innerHTML='<div class="panel"><h2>Umbrales de alertas</h2><p class="muted">Personaliza los kilómetros máximos entre registros para cada vehículo con AdBlue. Los avisos aparecen en la pantalla principal cuando el valor se supera.</p>'+
+  $("content").innerHTML='<div class="panel"><h2>Umbrales de alertas</h2><p class="muted">Personaliza los kilómetros máximos entre registros para cada vehículo con AdBlue. Los avisos aparecen en Nueva operación e Historial cuando el valor se supera.</p>'+
     (!vehicles.length?'<p>No hay vehículos con AdBlue. Activa «Tiene AdBlue» en la ficha del vehículo.</p><button id="thresholdVehicles">Ir a vehículos</button>':
     '<form id="thresholdForm">'+vehicles.map((v,i)=>'<div class="threshold-item"><h3>'+esc(v.name)+'</h3><div class="fields">'+input("threshold-ad-"+i,"AdBlue (km)",thresholdFor(v,"adblue"),'type="number" min="1" step="1" inputmode="numeric" required')+input("threshold-anti-"+i,"Anticristalizante (km)",thresholdFor(v,"antiCrystal"),'type="number" min="1" step="1" inputmode="numeric" required')+'</div></div>').join("")+'<div class="actions"><button type="submit">Guardar umbrales</button><button type="button" class="secondary" id="resetThresholds">Restablecer valores iniciales</button></div></form>')+
     '<p class="muted" style="margin-top:16px">Estos umbrales son recordatorios personales, no intervalos de mantenimiento del fabricante. Sigue las instrucciones del fabricante sobre el uso de aditivos.</p></div>';
@@ -94,11 +95,11 @@ function render(){
 function renderOperation(){
   const old=data.operations.find(o=>o.id===editId),draftId=old?.id||uid(),draftCreated=old?.created??Date.now();
   const op=old?.op||OPS[0],vid=old?.vehicleId||(vehicle(selection)?selection:"")||data.vehicles[0]?.id||"";
-  $("content").innerHTML=(!old?alertMarkup():"")+'<div class="panel"><h2>'+(old?"Editar operación":"Nueva operación")+'</h2>'+
+  $("content").innerHTML=alertMarkup()+'<div class="panel"><h2>'+(old?"Editar operación":"Nueva operación")+'</h2>'+
     (!data.vehicles.length?'<p class="muted">Antes de registrar una operación, crea tu primer vehículo.</p><button id="firstVehicle">Crear vehículo</button>':
     '<form id="opForm"><div class="fields">'+select("op","Operación",OPS,op)+select("vehicle","Vehículo",data.vehicles.map(v=>[v.id,v.name]),vid)+
     '<div class="full"><label for="date">Fecha</label><div class="inline"><input id="date" type="date" required value="'+esc(old?.date||today())+'" readonly><button type="button" class="secondary" id="editDate">Editar</button></div></div></div><div id="opFields"></div><div class="actions"><button class="primary" id="saveOp">Guardar operación</button>'+(old?'<button type="button" id="cancelOp" class="secondary">Cancelar</button>':'')+'</div></form>')+'</div>';
-  if($("openThresholds"))$("openThresholds").onclick=()=>navigate("thresholds");
+  bindAlertActions();
   if(!data.vehicles.length){$("firstVehicle").onclick=()=>navigate("vehicles");return}
   $("opForm").dataset.id=draftId;$("opForm").dataset.created=String(draftCreated);
   $("editDate").onclick=()=>{$("date").readOnly=!$("date").readOnly;if(!$("date").readOnly){$("date").focus();try{$("date").showPicker?.()}catch{}}};
@@ -215,17 +216,28 @@ function filtered(){
  return data.operations.map(row).filter(o=>(!filters.vehicle||o.vehicleId===filters.vehicle)&&(!filters.op||o.op===filters.op)&&(!filters.place||(filters.place==="generic"?!o.establishmentId:o.establishmentId===filters.place))&&(!filters.from||o.date>=filters.from)&&(!filters.to||o.date<=filters.to)&&(!filters.q||[o.vehicle,o.op,o.concept,o.establishment,o.comments,o.antiCrystal===true?"Anticristalizante":""].join(" ").toLowerCase().includes(filters.q.toLowerCase()))).sort((a,b)=>{const x=a[sort.key],y=b[sort.key];if(x==null)return y==null?0:1;if(y==null)return -1;return sort.dir*(typeof x==="number"?x-y:String(x).localeCompare(String(y),"es",{numeric:true}))});
 }
 function renderHistory(){
- $("content").innerHTML='<div class="panel"><h2>Historial</h2><div class="filters">'+select("fVehicle","Vehículo",[["","Todos"],...data.vehicles.map(v=>[v.id,v.name])],filters.vehicle)+select("fOp","Operación",[["","Todas"],...OPS],filters.op)+select("fPlace","Establecimiento",[["","Todos"],["generic","Genérico"],...data.places.map(p=>[p.id,p.name])],filters.place)+input("fFrom","Desde",filters.from,'type="date"')+input("fTo","Hasta",filters.to,'type="date"')+input("fQ","Buscar",filters.q,'type="search"')+'</div><div class="actions"><button id="clearFilters" class="secondary">Limpiar filtros</button><button id="csv">Exportar CSV</button></div><div id="records"></div></div>';
+ $("content").innerHTML=alertMarkup()+'<div class="panel"><h2>Historial</h2><div class="filters">'+select("fVehicle","Vehículo",[["","Todos"],...data.vehicles.map(v=>[v.id,v.name])],filters.vehicle)+select("fOp","Operación",[["","Todas"],...OPS],filters.op)+select("fPlace","Establecimiento",[["","Todos"],["generic","Genérico"],...data.places.map(p=>[p.id,p.name])],filters.place)+input("fFrom","Desde",filters.from,'type="date"')+input("fTo","Hasta",filters.to,'type="date"')+input("fQ","Buscar",filters.q,'type="search"')+'</div><div class="actions"><button id="clearFilters" class="secondary">Limpiar filtros</button><button id="csv">Exportar CSV</button></div><div id="records"></div></div>';
+ bindAlertActions();
  const ids={fVehicle:"vehicle",fOp:"op",fPlace:"place",fFrom:"from",fTo:"to",fQ:"q"};
  Object.keys(ids).forEach(id=>$(id).oninput=()=>{filters[ids[id]]=$(id).value;renderRows()});
  $("clearFilters").onclick=()=>{filters={vehicle:"",op:"",place:"",from:"",to:"",q:""};render()};
  $("csv").onclick=()=>exportCSV(filtered());
  renderRows();
 }
+// Anchuras explícitas para evitar que un nombre largo desplace las columnas fijas.
+const historyWidths=[null,null,null,115,118,124,165,90,110,155,78,100,90,135,260,175];
+function manualDistanceIcon(o){
+  return isFluid(o.op)&&o.manualDistance!=null?'<span class="manual-icon" title="Km introducidos manualmente" aria-label="Km introducidos manualmente" role="img">✋</span>':"";
+}
+function historyCell(o,key){
+  const value=key==="date"?dateFmt(o[key]):typeof o[key]==="number"?fmt(o[key],["unit","cost"].includes(key)?3:2):o[key]??"—";
+  return esc(value)+(key==="distance"?manualDistanceIcon(o):"");
+}
 function renderRows(){
  const rows=filtered();
- $("records").innerHTML='<p class="muted">'+rows.length+' operación(es) · Total: '+fmt(rows.reduce((s,o)=>s+(o.price||0),0))+' €</p><div class="table-wrap"><table><thead><tr>'+columns.map(([key,label])=>'<th><button data-sort="'+key+'">'+label+(sort.key===key?(sort.dir===1?" ↑":" ↓"):"")+'</button></th>').join("")+'<th>Acciones</th></tr></thead><tbody>'+
- (rows.length?rows.map(o=>'<tr>'+columns.map(([key])=>'<td'+(key==="comments"?' class="comments-cell"':'')+'>'+esc(key==="date"?dateFmt(o[key]):typeof o[key]==="number"?fmt(o[key],["unit","cost"].includes(key)?3:2):o[key]??"—")+'</td>').join("")+'<td><button class="secondary" data-edit="'+esc(o.id)+'">Editar</button> <button class="danger" data-del="'+esc(o.id)+'">Eliminar</button></td></tr>').join(""):'<tr><td colspan="'+(columns.length+1)+'">No hay operaciones.</td></tr>')+'</tbody></table></div>';
+ const cols='<colgroup>'+historyWidths.map((w,i)=>w==null?'<col class="fixed-col-'+i+'">':'<col style="width:'+w+'px">').join("")+'</colgroup>';
+ $("records").innerHTML='<p class="muted">'+rows.length+' operación(es) · Total: '+fmt(rows.reduce((s,o)=>s+(o.price||0),0))+' € · ✋ Km manuales</p><div class="table-wrap"><table class="history-table">'+cols+'<thead><tr>'+columns.map(([key,label])=>'<th scope="col"><button data-sort="'+key+'">'+label+(sort.key===key?(sort.dir===1?" ↑":" ↓"):"")+'</button></th>').join("")+'<th scope="col">Acciones</th></tr></thead><tbody>'+
+ (rows.length?rows.map(o=>'<tr>'+columns.map(([key])=>'<td'+(key==="comments"?' class="comments-cell"':'')+'>'+historyCell(o,key)+'</td>').join("")+'<td><button class="secondary" data-edit="'+esc(o.id)+'">Editar</button> <button class="danger" data-del="'+esc(o.id)+'">Eliminar</button></td></tr>').join(""):'<tr><td class="empty-history" colspan="'+(columns.length+1)+'">No hay operaciones.</td></tr>')+'</tbody></table></div>';
  document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort={key:b.dataset.sort,dir:sort.key===b.dataset.sort?-sort.dir:1};renderRows()});
  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{editId=b.dataset.edit;page="new";render()});
  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=guard(async()=>{if(!confirm("¿Eliminar esta operación? Los cálculos posteriores se actualizarán."))return;const next=structuredClone(data);next.operations=next.operations.filter(o=>o.id!==b.dataset.del);await commit(next,"Operación eliminada.")}));

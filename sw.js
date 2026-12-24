@@ -1,5 +1,5 @@
-const CACHE="registro-vehiculos-v0.4.0";
-const VERSION="0.4.0";
+const CACHE="registro-vehiculos-v0.4.1";
+const VERSION="0.4.1";
 const ASSETS=["./styles.css","./db.js","./sync-core.js","./cloud.js","./sync-ui.js","./app.js"].map(p=>p+"?v="+VERSION);
 const FILES=["./","./index.html",...ASSETS,"./manifest.webmanifest","./icons/icon-192.png","./icons/icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(new URL(f,self.registration.scope),{cache:"reload"})))).then(()=>self.skipWaiting())));

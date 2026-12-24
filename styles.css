@@ -9,3 +9,22 @@ textarea:focus-visible{outline:3px solid #62c6bd;outline-offset:2px}.char-count{
 .comments-cell{min-width:180px;max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}
 
 .alerts{margin-bottom:16px;display:grid;gap:8px}.km-alert{border:1px solid #e8c278;background:#fff2d6;color:#633b0a;padding:12px 14px;border-radius:11px;font-size:14px}.km-alert small{color:#78561d}.km-alert strong{display:block;font-size:15px;margin-bottom:3px}.alert-unknown{background:#e8f0f0;border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:13px;color:var(--muted)}.alert-note{margin:0}.alerts>button{justify-self:start}.threshold-item{padding:14px 0;border-bottom:1px solid var(--line)}.threshold-item h3{margin:0 0 12px}
+
+.alert-ok{border:1px solid #c6e0d4;background:#e8f4ed;color:#246247;border-radius:11px;padding:10px 14px;font-weight:650;font-size:14px}
+.history-table{--f-date:112px;--f-vehicle:125px;--f-op:145px;table-layout:fixed;width:calc(var(--f-date) + var(--f-vehicle) + var(--f-op) + 1715px);min-width:0;border-collapse:separate;border-spacing:0}
+.history-table .fixed-col-0{width:var(--f-date)}
+.history-table .fixed-col-1{width:var(--f-vehicle)}
+.history-table .fixed-col-2{width:var(--f-op)}
+.history-table th,.history-table td{overflow-wrap:anywhere;white-space:normal;vertical-align:middle}
+.history-table thead th{z-index:3;top:0;background:#e9f2f1}
+.history-table td:nth-child(-n+3):not(.empty-history),.history-table th:nth-child(-n+3){position:sticky;white-space:normal}
+.history-table td:nth-child(-n+3):not(.empty-history){z-index:2;background:#fff}
+.history-table th:nth-child(-n+3){z-index:5}
+.history-table :is(td,th):nth-child(1):not(.empty-history){left:0}
+.history-table :is(td,th):nth-child(2){left:var(--f-date)}
+.history-table :is(td,th):nth-child(3){left:calc(var(--f-date) + var(--f-vehicle));box-shadow:2px 0 0 #bacdce}
+.history-table th button{white-space:normal;overflow-wrap:anywhere}
+.history-table .comments-cell{white-space:pre-wrap;vertical-align:top}
+.manual-icon{display:inline-block;margin-left:6px;vertical-align:baseline;line-height:1;font-size:15px}
+@media(max-width:550px){.history-table{--f-date:79px;--f-vehicle:74px;--f-op:86px}.history-table :is(th,td):nth-child(-n+3){padding:8px 6px;font-size:12px}.history-table th:nth-child(-n+3) button{font-size:12px}}
+@media(max-width:350px){.history-table{--f-date:68px;--f-vehicle:65px;--f-op:75px}.history-table :is(th,td):nth-child(-n+3){padding:6px 4px;font-size:11px}}
