@@ -3,3 +3,7 @@
 @media(max-width:550px){.brand img{width:40px;height:40px}.brand small{font-size:10px}header{padding:14px 12px}header button{padding:8px 10px}main{padding:12px}.panel{padding:15px}.fields{gap:12px}.metrics{gap:6px;padding:10px}.metric strong{font-size:16px}.filters{grid-template-columns:repeat(2,minmax(0,1fr))}.entry{align-items:flex-start;flex-direction:column}.inline button{padding:8px;font-size:13px}}
 
 .syncbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin:0 0 12px}.syncbar .sync-label{flex:1;font-size:13px;min-width:120px}.syncbar button{font-size:13px;min-height:36px;padding:7px 10px}.cloud-title{font-weight:700;display:block}.syncbar small{color:var(--muted)}
+
+textarea{font:inherit;width:100%;min-height:100px;border:1px solid #bacdce;border-radius:9px;padding:9px 11px;background:white;color:#142e33;resize:vertical}
+textarea:focus-visible{outline:3px solid #62c6bd;outline-offset:2px}.char-count{text-align:right;margin-top:3px}
+.comments-cell{min-width:180px;max-width:320px;white-space:pre-wrap;overflow-wrap:anywhere;vertical-align:top}

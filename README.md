@@ -1,43 +1,38 @@
-# Fuel Tracker · v0.2.0 — Cloud Sync
+# Fuel Tracker · v0.3.0 — AdBlue y mantenimiento
 
-Actualización de la versión 0.1.0, conservando el diseño, formularios, cálculos, historial y exportación. Usa el proyecto existente Fuel Tracker en Firebase, Google Authentication y Cloud Firestore. No habilita Google Analytics ni cambia de alojamiento.
+Actualización de la versión 0.2.0 estable. Añade tres tipos de operaciones, manteniendo el mismo proyecto Firebase, los mismos identificadores, las mismas colecciones y la misma estructura base (schema=1). No se migra, borra ni reescribe ningún registro por instalar la actualización.
 
-## Antes de actualizar
+## Actualización
 
-1. Desde cada dispositivo con la versión 0.1.0, abre Menú > Copias y ajustes > Exportar copia completa. Guarda los JSON **fuera** de GitHub. Si ya hay datos en otros dispositivos, repite el paso allí.
-2. Mantén el repositorio y la URL originales (`https://tlr-gif.github.io/fuel-tracker/`). No borres datos del navegador, la PWA ni IndexedDB.
-3. Firebase debe tener Firestore Standard, autenticación Google y dominio autorizado `tlr-gif.github.io`. Las reglas publicadas deben coincidir con las instrucciones de configuración (ruta users/{uid}/{collection}/{documentId}, colecciones vehicles, places, operations, metadata).
-4. Sube el contenido descomprimido de esta versión a la raíz del mismo repositorio, reemplazando los archivos anteriores. Los tres archivos nuevos son `sync-core.js`, `cloud.js` y `sync-ui.js`. Los iconos y manifest se conservan. Puedes subir todos los archivos de una vez. No subas el ZIP ni las copias de seguridad.
-5. Comprueba en Actions que GitHub Pages terminó. Abre la URL habitual, recarga y comprueba que el pie dice 0.2.0. Si parece seguir en 0.1.0, vuelve a recargar o cierra y abre las pestañas. **No borres los datos del navegador**.
+1. Desde la versión 0.2.0, exporta la copia de seguridad JSON de la nube (Copias > Exportar copia completa). Si mantienes registros locales independientes, exporta también su copia. Guarda los archivos fuera de GitHub.
+2. Sube el contenido de este ZIP descomprimido a la raíz del mismo repositorio GitHub. No subas el ZIP ni los JSON de respaldo. Se han modificado app.js, styles.css, index.html, sw.js y README.md; los demás archivos se conservan idénticos.
+3. Tras finalizar GitHub Pages, abre la URL habitual. Comprueba el pie «Versión 0.3.0». Actualiza todos los dispositivos antes de registrar las nuevas operaciones. La v0.2.0 no reconoce registros distintos de Repostaje; puede mostrar un error de compatibilidad hasta actualizarla. No borres la caché ni el almacenamiento del navegador. Cierra y vuelve a abrir la app o recarga la página.
+4. Si ya tenías sesión iniciada, comprueba los datos anteriores. No tienes que volver a configurar Firebase, ni reimportar la copia, ni modificar reglas.
 
-## Primer uso en cada dispositivo
+## Operaciones
 
-- La aplicación abre inicialmente en **Modo local** y conserva los registros v0.1.0. Si había datos, revisa el historial.
-- Pulsa **Conectar con Google** y usa la misma cuenta en todos tus dispositivos. (Si el SDK aún no estaba disponible, pulsa de nuevo cuando indique que está listo.)
-- Al conectarte, verás los registros ya presentes en Firebase. Si el primer dispositivo tiene una base vacía en Firebase pero datos locales, no significa que se hayan perdido.
-- En **Copias > Importar datos locales**, confirma el número de registros nuevos, existentes y eliminados previamente. La app descarga una copia del origen y añade solo datos nuevos. La base local se conserva, no se vacía. Repetir la importación no duplica IDs.
-- En un segundo dispositivo con datos locales, repite la importación. Para combinar una copia JSON de otra instalación, usa **Combinar copia con Firebase**. Si dos vehículos/establecimientos con IDs diferentes tienen igual apodo y exactamente iguales atributos, se asocian al existente. Los conflictos no se resuelven sobrescribiendo: se cancela toda la importación y se informa de los registros.
-- En un segundo dispositivo sin registros, basta con iniciar sesión y comprobar el historial. No hace falta importar nada.
-- Salir de la nube abre la base local original, no borra el contenido de Firebase.
+- Repostaje: sigue funcionando como antes.
+- AdBlue: fecha, vehículo, km totales, km depósito automático o editable, litros, precio, y establecimiento asociado a AdBlue (o Genérico). Precio/litro, consumo real y coste/km calculados como en Repostaje, pero de manera independiente.
+- Revisión: fecha, vehículo, km totales, km desde la anterior revisión (automáticos, no editable), comentarios libres de hasta 250 caracteres. Sin litros, precio o establecimiento.
+- Limpieza errores: fecha, vehículo, km totales, comentarios libres de hasta 250 caracteres. Sin cálculo de distancia ni campos de establecimiento, litros o precio.
+- Los distintos tipos pueden aparecer en la misma tabla. Distancia se muestra en «Km depósito / revisión». Las columnas no aplicables quedan sin valor. Comentarios tiene su propia columna, participa en la búsqueda y la exportación CSV y está incluido en las copias JSON.
 
-## Comportamiento de sincronización
+## Cálculos
 
-Cada registro dispone de un identificador permanente y de un documento independiente. La metadata incluye schema=1 y revisión. Una transacción comprueba la revisión y los registros previos para impedir que una edición desactualizada sobrescriba una nueva. Las bajas se conservan como marcadores para no reaparecer por importar una copia antigua. La versión 0.2.0 no cambia el formato de los JSON completos (schema:1).
+El orden se establece por fecha y momento de creación, con ID como desempate estable. Para calcular la distancia se filtra por el mismo vehicleId y exactamente el mismo tipo de operación. Nunca se cruza entre AdBlue, Repostaje y Revisión ni entre vehículos. La limpieza de errores no tiene distancia. Para AdBlue y Revisión, si el registro previo inmediato no contiene km, la distancia queda vacía; no se salta una operación. Repostaje conserva la búsqueda anterior por último registro con km informado. Si es el primer registro, la distancia automática queda vacía; en Repostaje y AdBlue se puede introducir manualmente.
 
-Los cambios de otro dispositivo se detectan automáticamente por la revisión. Si estás editando un formulario o ficha, no se reemplaza por sorpresa; se indica actualización disponible. Usa Sincronizar cuando estés listo. Si se rechaza una escritura antigua, el formulario queda abierto: conserva los valores antes de sincronizar y vuelve a introducirlos si es necesario.
+Las distancias automáticas se recalculan si se edita o elimina un registro previo, y las introducidas manualmente permanecen intactas. Si el odómetro es inferior al anterior con km informado, se pide corregirlo o introducir distancia manual donde esté habilitada.
 
-La edición en Firebase de esta versión necesita Internet para garantizar que se confirma la transacción. Si la red se pierde, la última copia de nube confirmada se puede consultar localmente cuando esté disponible; las modificaciones no se anuncian como guardadas. Se conserva el modo local independiente. La cola de cambios offline en nube queda para una versión posterior; para evitar duplicados, no alternes entre nube y local como si fueran una única base.
+No se obliga a marcar «Tiene AdBlue» para registrar esta operación. En registros históricos se conserva el establecimiento previamente indicado aunque ya no se encuentre asociado a ese tipo. Los registros nuevos solo ofrecen los establecimientos asociados y Genérico.
 
-La importación se cancela si supera 400 documentos nuevos/modificados en una sola transacción (dividir copia en lotes con referencias coherentes); los datos originales permanecen intactos. Se deduplica por ID, no por contenido de repostajes registrados independientemente en distintos dispositivos.
+## Comprobar actualización
 
-## Prueba de aceptación
+- Confirma que el historial anterior coincide con la copia de seguridad de 0.2.0.
+- Intercala registros de Repostaje, AdBlue y Revisión para dos vehículos y comprueba que las distancias se calculan entre operaciones del mismo tipo y vehículo.
+- Comprueba que se puede cambiar a km manuales en AdBlue y que el valor se conserva cuando se edita.
+- Introduce comentarios en Revisión y Limpieza errores: comprueba máximo 250 caracteres, guardado, edición, búsqueda, historial, copia JSON y CSV.
+- Abre otro dispositivo con 0.3.0 y verifica que se muestran los registros nuevos.
 
-1. Comprueba una copia JSON de v0.1.0 antes de actualizar y después de importar.
-2. Crea un vehículo de prueba y registra dos repostajes en el ordenador.
-3. Abre el móvil con la misma cuenta. Verifica los datos y la distancia automática.
-4. Edita desde el móvil y comprueba que se actualiza en el ordenador. Cambia un registro mientras el otro dispositivo tiene la ficha abierta: el intento de guardar la versión antigua debe rechazarse.
-5. Exporta una copia desde la nube. Comprueba que incluye todas las filas; importa la misma copia y verifica que añade 0 registros.
-6. Comprueba que una operación eliminada no reaparece al importar una copia antigua. Las bajas siguen disponibles en Firestore como documentos con deleted:true.
-7. Desconecta Internet y prueba que la app señala que no ha guardado un cambio de nube. Reconecta y sincroniza.
+## Sincronización
 
-No se incluyen claves privadas ni contraseñas; firebaseConfig es la configuración pública del SDK de navegador. Las reglas de Firebase y autenticación son quienes limitan acceso a cada cuenta.
+Se conserva la configuración y funcionamiento de la v0.2.0: documentos individuales, revisión de metadata, transacciones, protección contra sobrescritura, marcadores de borrado e importación no destructiva. Para guardar en Firebase se necesita conexión. El modo local sigue separado de la nube. Las copias anteriores con schema=1 se aceptan. Una versión anterior del código no admite los tipos nuevos, por lo que no se debe retroceder a 0.2.0 para editar datos una vez creados dichos registros.
