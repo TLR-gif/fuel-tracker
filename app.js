@@ -20,6 +20,37 @@ const order=(a,b)=>a.date.localeCompare(b.date)||(a.created-b.created)||a.id.loc
 const isFluid=op=>op==="Repostaje"||op==="AdBlue";
 const hasDistance=op=>isFluid(op)||op==="Revisión";
 const hasComments=op=>op==="Revisión"||op==="Limpieza errores";
+
+const validColor=v=>typeof v==="string"&&/^#[0-9a-f]{6}$/i.test(v);
+const vehicleColor=v=>validColor(v?.iconColor)?v.iconColor:"#ffffff";
+function svgIcon(label,view,content,cls=""){
+ return '<svg class="app-icon '+cls+'" viewBox="'+view+'" role="img" aria-label="'+esc(label)+'" xmlns="http://www.w3.org/2000/svg"><title>'+esc(label)+'</title>'+content+'</svg>';
+}
+function productIcon(kind){
+ if(kind==="adblue")return svgIcon("AdBlue","0 0 32 32",'<g fill="#e1efff" stroke="#2267b6" stroke-width="1.7" stroke-linejoin="round"><path d="M7 10 L7 6 L13 3 L22 3 L22 8 L26 13 L26 28 L6 28 L6 12 Z"/><path d="M12 7 H19 V11 H12 Z" fill="white"/><path d="M7 6 H3 V10 H7" fill="white"/></g><text x="16" y="23" font-size="10" font-weight="bold" text-anchor="middle" fill="#2267b6">Ad</text>',"product-icon");
+ return svgIcon("Anticristalizante añadido","0 0 32 32",'<g stroke="#182528" stroke-width="1.5" stroke-linejoin="round" fill="white"><path d="M16 3 L25 10 L24 23 L16 29 L7 23 L7 10 Z"/><path d="M16 3 L12 11 L16 29 L20 11 Z M7 10 L12 11 L20 11 L25 10" fill="none"/></g><path d="M4 28 L28 4" stroke="white" stroke-width="5" stroke-linecap="round"/><path d="M4 28 L28 4" stroke="#c63a32" stroke-width="2.8" stroke-linecap="round"/>',"product-icon");
+}
+function operationIcon(op){
+ if(op==="AdBlue")return productIcon("adblue");
+ const paths={
+ "Repostaje":'<path d="M3 28h16 M6 28V5h12v23 M6 7h12 M8 9h8v8H8z M18 14h3l3 3v7a3 3 0 0 0 6 0V12l-4-4 M26 8v7h4"/>',
+ "Revisión":'<path d="M19 4a8 8 0 0 0-9 10L3 22a4 4 0 0 0 6 6l8-8a8 8 0 0 0 10-10l-5 5-5-5z"/><path d="M6 25h.1"/>',
+ "Limpieza errores":'<path d="M18 17 L27 4 Q28 2 26 2 Q25 2 24 4 L15 15 Z"/><path d="M12 13 L21 19 L16 29 L3 21 Z"/><path d="M9 17 L18 23 M12 20 L8 24 M16 22 L12 27"/>'
+ };
+ return svgIcon(op,"0 0 32 32",'<g stroke="#182528" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="white">'+(paths[op]||'<path d="M12 10a5 5 0 1 1 8 4c-4 3-4 4-4 7 M16 26h.1"/>')+'</g>');
+}
+function vehicleIcon(v){
+ const type=v?.type||"Otro",fill=vehicleColor(v);
+ const wheels='<circle cx="19" cy="42" r="7" fill="#222"/><circle cx="61" cy="42" r="7" fill="#222"/><circle cx="19" cy="42" r="3" fill="white"/><circle cx="61" cy="42" r="3" fill="white"/>';
+ const shapes={
+ Coche:'<path d="M5 37 Q4 28 15 26 L25 10 H49 Q58 11 63 26 L73 30 L75 42 H5 Z"/><path d="M28 15 H47 Q53 17 58 26 H20 Z" fill="#e1e9ed"/><path d="M39 15 V26 M62 32 H73 M7 32 H14" fill="none"/>'+wheels,
+ Furgoneta:'<path d="M5 14 Q5 8 12 8 H46 Q55 8 60 17 L66 26 L74 29 V42 H5 Z"/><rect x="11" y="13" width="17" height="14" rx="2" fill="#e1e9ed"/><rect x="32" y="13" width="16" height="14" rx="2" fill="#e1e9ed"/><path d="M52 14 L61 27 H52 Z" fill="#e1e9ed"/><path d="M30 29 V39 M43 32 H47 M55 32 H59" fill="none"/>'+wheels,
+ Moto:'<circle cx="16" cy="40" r="12" fill="#222"/><circle cx="16" cy="40" r="8" fill="white"/><circle cx="64" cy="40" r="12" fill="#222"/><circle cx="64" cy="40" r="8" fill="white"/><path d="M16 40 L29 22 L41 40 H16 M53 15 L64 40 M58 14 L66 39" fill="none"/><path d="M27 21 L39 12 L49 14 L51 7 L56 6 L60 18 L68 22 L55 24 L46 38 H31 L27 30 Z"/><path d="M51 7 L53 1 L59 1 L60 10 Z" fill="#e1e9ed"/><path d="M12 15 L29 16 L37 19 L25 23 L10 21 Z" fill="#222"/><path d="M47 13 L42 8 H37" fill="none"/><path d="M32 29 H43 V38 H32 Z" fill="#abb5ba"/>'
+ };
+ if(type==="Otro"||!shapes[type])return svgIcon("Otro","0 0 40 40",'<path d="M12 11 C12 0 33 2 30 14 C29 20 20 20 20 27" fill="none" stroke="#151b1e" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="35" r="2.5" fill="#151b1e"/>',"vehicle-icon");
+ return svgIcon(type,"0 0 80 55",'<g stroke="#151b1e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="'+fill+'">'+shapes[type]+'</g>',"vehicle-icon");
+}
+
 const ALERT_DEFAULTS={adblue:2000,antiCrystal:1000};
 const validThreshold=n=>Number.isSafeInteger(n)&&n>0;
 const thresholdFor=(v,kind)=>{const n=kind==="adblue"?v.alertAdblueKm:v.alertAntiCrystalKm;return validThreshold(n)?n:ALERT_DEFAULTS[kind]};
@@ -37,13 +68,18 @@ function alertStatus(source=data){
   }
   return results;
 }
+const approxRemaining=a=>Math.max(0,Math.round((a.limit-a.distance)/100)*100);
 function alertMarkup(){
-  const alerts=alertStatus(),overdue=alerts.filter(a=>a.overdue),unknown=alerts.filter(a=>a.distance==null);
+  const alerts=alertStatus();
   return '<section class="alerts" aria-label="Alertas de kilometraje">'+
-    (!overdue.length?'<div class="alert-ok">✓ Sin alertas'+(unknown.length?' <span class="muted">(en las operaciones evaluables)</span>':'')+'</div>':"")+
-    overdue.map(a=>'<div class="km-alert"><div><strong>⚠ '+esc(a.name)+' — '+(a.kind==="adblue"?"AdBlue":"Anticristalizante")+'</strong><div>'+fmt(a.distance)+' km desde el último registro con kilometraje · umbral '+fmt(a.limit)+' km</div><small>Último registro: '+fmt(a.lastKm)+' km ('+esc(dateFmt(a.lastDate))+') · km actual registrado: '+fmt(a.odometer)+'</small></div></div>').join("")+
-    (unknown.length?'<div class="alert-unknown"><strong>Sin datos para calcular</strong>'+unknown.map(a=>'<div>'+esc(a.name)+' — '+(a.kind==="adblue"?"AdBlue":"Anticristalizante")+': no hay una referencia de kilometraje válida.</div>').join("")+'</div>':"")+
-    (overdue.length||unknown.length?'<p class="muted alert-note">Recordatorios por kilometraje registrado; no indican el nivel real ni recomiendan añadir productos.</p><button id="openThresholds" class="secondary" type="button">Umbrales de alertas</button>':"")+'</section>';
+    (!alerts.length?'<div class="alert-ok">No hay vehículos con AdBlue.</div>':"")+
+    alerts.map(a=>{
+      const product=a.kind==="adblue"?"AdBlue":"anticristalizante",icon=productIcon(a.kind),name=esc(a.name);
+      if(a.distance==null)return '<div class="alert-unknown alert-line">'+icon+'<div><strong>'+name+' — '+product+'</strong><div>No hay una referencia de kilometraje válida.</div></div></div>';
+      if(a.overdue)return '<div class="km-alert alert-line">'+icon+'<div><strong>⚠ '+name+' — '+product+'</strong><div>'+fmt(a.distance)+' km desde el último registro con kilometraje · umbral '+fmt(a.limit)+' km</div><small>Último registro: '+fmt(a.lastKm)+' km ('+esc(dateFmt(a.lastDate))+') · km actual registrado: '+fmt(a.odometer)+'</small></div></div>';
+      return '<div class="alert-ok alert-line">'+icon+'<span class="alert-thumb" role="img" aria-label="Dentro del umbral">👍</span><div><strong>'+name+'</strong><div>'+fmt(a.distance)+' km desde que se añadió '+product+' por última vez. Quedan '+fmt(approxRemaining(a),0)+' km aproximadamente.</div></div></div>';
+    }).join("")+
+    (alerts.length?'<p class="muted alert-note">Estimación según el umbral personal y el kilometraje registrado; no indica el nivel real ni recomienda añadir productos.</p><button id="openThresholds" class="secondary" type="button">Umbrales de alertas</button>':"")+'</section>';
 }
 function bindAlertActions(){if($("openThresholds"))$("openThresholds").onclick=()=>navigate("thresholds")}
 function renderThresholds(){
@@ -83,6 +119,7 @@ function guard(fn){return async e=>{e?.preventDefault();if(busy)return;busy=true
 async function commit(next,msg){await saveData(next);data=next;render();notice(msg)}
 function navigate(to){if(busy)return;if(dirty&&!confirm("¿Descartar cambios sin guardar?"))return;page=to;editId=null;vehicleEdit=null;placeEdit=null;notice();render();$("menu").hidden=true;$("menuToggle").setAttribute("aria-expanded","false")}
 function render(){
+  if(historyResize){historyResize.disconnect();historyResize=null}
   dirty=false;
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
   if(page==="new")return renderOperation();
@@ -192,13 +229,16 @@ function updateOp(){
 }
 function renderVehicles(){
   const old=vehicle(vehicleEdit),draftId=old?.id||uid();
-  $("content").innerHTML='<div class="panel"><h2>Vehículos</h2><div class="entries">'+(data.vehicles.length?data.vehicles.map(v=>'<div class="entry"><div><strong>'+esc(v.name)+'</strong><span class="muted">'+esc([v.type,v.fuel,v.plate,v.adblue?"AdBlue":""].filter(Boolean).join(" · "))+'</span></div><div class="actions"><button class="secondary" data-vehicle="'+esc(v.id)+'">Editar</button><button class="danger" data-delete-vehicle="'+esc(v.id)+'">Eliminar</button></div></div>').join(""):'<p class="muted">No hay vehículos registrados.</p>')+
-    '</div><h3>'+(old?"Editar vehículo":"Nuevo vehículo")+'</h3><form id="vehicleForm"><div class="fields">'+select("type","Tipo *",TYPES,old?.type||TYPES[0])+input("name","Apodo *",old?.name,'required maxlength="80"')+select("fuel","Combustible",[["","Sin especificar"],...FUELS.slice(1)],old?.fuel||"")+input("plate","Matrícula",old?.plate,'maxlength="30"')+'<div class="full check-list"><label><input id="adblue" type="checkbox" '+(old?.adblue?"checked":"")+'> Tiene AdBlue</label></div></div><div class="actions"><button>Guardar vehículo</button>'+(old?'<button type="button" id="cancelVehicle" class="secondary">Cancelar</button>':'')+'</div></form></div>';
+  $("content").innerHTML='<div class="panel"><h2>Vehículos</h2><div class="entries">'+(data.vehicles.length?data.vehicles.map(v=>'<div class="entry"><div><strong class="vehicle-display">'+vehicleIcon(v)+esc(v.name)+'</strong><span class="muted">'+esc([v.type,v.fuel,v.plate,v.adblue?"AdBlue":""].filter(Boolean).join(" · "))+'</span></div><div class="actions"><button class="secondary" data-vehicle="'+esc(v.id)+'">Editar</button><button class="danger" data-delete-vehicle="'+esc(v.id)+'">Eliminar</button></div></div>').join(""):'<p class="muted">No hay vehículos registrados.</p>')+
+    '</div><h3>'+(old?"Editar vehículo":"Nuevo vehículo")+'</h3><form id="vehicleForm"><div class="fields">'+select("type","Tipo *",TYPES,old?.type||TYPES[0])+input("name","Apodo *",old?.name,'required maxlength="80"')+select("fuel","Combustible",[["","Sin especificar"],...FUELS.slice(1)],old?.fuel||"")+input("plate","Matrícula",old?.plate,'maxlength="30"')+ '<div class="full vehicle-custom"><label for="iconColor">Color del icono</label><div class="color-controls"><input id="iconColor" type="color" value="'+vehicleColor(old)+'"><span id="iconPreview">'+vehicleIcon(old||{type:TYPES[0]})+'</span><button type="button" class="secondary" id="resetIconColor">Blanco</button></div></div>'+'<div class="full check-list"><label><input id="adblue" type="checkbox" '+(old?.adblue?"checked":"")+'> Tiene AdBlue</label></div></div><div class="actions"><button>Guardar vehículo</button>'+(old?'<button type="button" id="cancelVehicle" class="secondary">Cancelar</button>':'')+'</div></form></div>';
   document.querySelectorAll("[data-vehicle]").forEach(b=>b.onclick=()=>{vehicleEdit=b.dataset.vehicle;render()});
   document.querySelectorAll("[data-delete-vehicle]").forEach(b=>b.onclick=guard(async()=>{let id=b.dataset.deleteVehicle;if(data.operations.some(o=>o.vehicleId===id))throw new Error("Este vehículo tiene operaciones y no se puede eliminar.");if(!confirm("¿Eliminar este vehículo?"))return;const next=structuredClone(data);next.vehicles=next.vehicles.filter(v=>v.id!==id);if(selection===id)selection="";vehicleEdit=null;await commit(next,"Vehículo eliminado.")}));
   if(old)$("cancelVehicle").onclick=()=>{vehicleEdit=null;render()};
+  const preview=()=>{$("iconPreview").innerHTML=vehicleIcon({type:$("type").value,iconColor:$("iconColor").value});$("iconColor").disabled=$("type").value==="Otro";$("resetIconColor").disabled=$("type").value==="Otro"};
+  $("type").onchange=preview;$("iconColor").oninput=preview;$("resetIconColor").onclick=()=>{$("iconColor").value="#ffffff";dirty=true;preview()};preview();
+
   $("vehicleForm").onsubmit=guard(async()=>{const name=$("name").value.trim();if(!name)throw new Error("El apodo es obligatorio.");if(data.vehicles.some(v=>v.id!==old?.id&&norm(v.name)===norm(name)))throw new Error("Ya existe un vehículo con ese apodo.");
-    const v={...old,id:draftId,type:$("type").value,name,fuel:$("fuel").value,plate:$("plate").value.trim(),adblue:$("adblue").checked};const next=structuredClone(data);next.vehicles=next.vehicles.filter(r=>r.id!==v.id);next.vehicles.push(v);selection=v.id;vehicleEdit=null;await commit(next,"Vehículo guardado.")});
+    const v={...old,id:draftId,type:$("type").value,name,fuel:$("fuel").value,plate:$("plate").value.trim(),adblue:$("adblue").checked};const color=$("iconColor").value;if(!validColor(color))throw Error("Color no válido.");if(color!=="#ffffff"||Object.hasOwn(old||{},"iconColor"))v.iconColor=color;const next=structuredClone(data);next.vehicles=next.vehicles.filter(r=>r.id!==v.id);next.vehicles.push(v);selection=v.id;vehicleEdit=null;await commit(next,"Vehículo guardado.")});
 }
 function renderPlaces(){
   const old=place(placeEdit),draftId=old?.id||uid();
@@ -211,6 +251,7 @@ function renderPlaces(){
   $("placeForm").onsubmit=guard(async()=>{const name=$("placeName").value.trim(),ops=[...document.querySelectorAll('[name="ops"]:checked')].map(e=>e.value);if(!name||!ops.length)throw new Error("Introduce un apodo y al menos un tipo de operación.");if(norm(name)==="genérico"||data.places.some(p=>p.id!==old?.id&&norm(p.name)===norm(name)))throw new Error("El apodo ya existe.");const p={...old,id:draftId,name,ops};const next=structuredClone(data);next.places=next.places.filter(x=>x.id!==p.id);next.places.push(p);placeEdit=null;await commit(next,"Establecimiento guardado.")});
 }
 const columns=[["date","Fecha"],["vehicle","Vehículo"],["op","Operación"],["concept","Concepto"],["consumption","L/100 manual"],["odometer","Km totales"],["distance","Km depósito / revisión"],["liters","Litros"],["price","Total (€)"],["establishment","Establecimiento"],["unit","€/L"],["real","L/100 real"],["cost","€/km"],["antiCrystalLabel","Anticristalizante"],["comments","Comentarios"]];
+const historyColumns=columns.filter(([key])=>key!=="antiCrystalLabel");
 function row(o){return {...o,...derived(o),vehicle:vehicle(o.vehicleId)?.name||"",establishment:placeName(o.establishmentId),antiCrystalLabel:o.op==="AdBlue"&&typeof o.antiCrystal==="boolean"?(o.antiCrystal?"Sí":"No"):null,comments:o.comments||""}}
 function filtered(){
  return data.operations.map(row).filter(o=>(!filters.vehicle||o.vehicleId===filters.vehicle)&&(!filters.op||o.op===filters.op)&&(!filters.place||(filters.place==="generic"?!o.establishmentId:o.establishmentId===filters.place))&&(!filters.from||o.date>=filters.from)&&(!filters.to||o.date<=filters.to)&&(!filters.q||[o.vehicle,o.op,o.concept,o.establishment,o.comments,o.antiCrystal===true?"Anticristalizante":""].join(" ").toLowerCase().includes(filters.q.toLowerCase()))).sort((a,b)=>{const x=a[sort.key],y=b[sort.key];if(x==null)return y==null?0:1;if(y==null)return -1;return sort.dir*(typeof x==="number"?x-y:String(x).localeCompare(String(y),"es",{numeric:true}))});
@@ -225,19 +266,39 @@ function renderHistory(){
  renderRows();
 }
 // Anchuras explícitas para evitar que un nombre largo desplace las columnas fijas.
-const historyWidths=[null,null,null,115,118,124,165,90,110,155,78,100,90,135,260,175];
+const historyWidths=[null,null,null,115,118,124,165,90,110,155,78,100,90,260,175];
 function manualDistanceIcon(o){
   return isFluid(o.op)&&o.manualDistance!=null?'<span class="manual-icon" title="Km introducidos manualmente" aria-label="Km introducidos manualmente" role="img">✋</span>':"";
 }
 function historyCell(o,key){
+  if(key==="vehicle")return '<span class="vehicle-display">'+vehicleIcon(vehicle(o.vehicleId))+'<span>'+esc(o.vehicle||"—")+'</span></span>';
+  if(key==="op")return '<span class="op-icons">'+operationIcon(o.op)+(o.op==="AdBlue"&&o.antiCrystal===true?productIcon("antiCrystal"):"")+'</span>';
   const value=key==="date"?dateFmt(o[key]):typeof o[key]==="number"?fmt(o[key],["unit","cost"].includes(key)?3:2):o[key]??"—";
   return esc(value)+(key==="distance"?manualDistanceIcon(o):"");
 }
+let historyResize=null;
+function connectHistoryScroll(previousLeft=0){
+ const wrap=$("historyScroll"),bar=$("historyTopScroll");
+ if(!wrap||!bar)return;
+ function measure(){
+  const max=Math.max(0,wrap.scrollWidth-wrap.clientWidth);
+  bar.max=String(max);bar.disabled=max===0;
+  bar.value=String(Math.min(max,wrap.scrollLeft||0));
+  if(bar.style)bar.style.setProperty("--thumb",Math.max(28,wrap.clientWidth*wrap.clientWidth/Math.max(1,wrap.scrollWidth))+"px");
+ }
+ wrap.scrollLeft=previousLeft;measure();
+ bar.oninput=()=>{wrap.scrollLeft=Number(bar.value)};
+ wrap.onscroll=()=>{bar.value=String(wrap.scrollLeft)};
+ if(typeof ResizeObserver!=="undefined"){historyResize=new ResizeObserver(measure);historyResize.observe(wrap)}
+}
 function renderRows(){
+ const previousLeft=$("historyScroll")?.scrollLeft||0;
+ if(historyResize){historyResize.disconnect();historyResize=null}
  const rows=filtered();
  const cols='<colgroup>'+historyWidths.map((w,i)=>w==null?'<col class="fixed-col-'+i+'">':'<col style="width:'+w+'px">').join("")+'</colgroup>';
- $("records").innerHTML='<p class="muted">'+rows.length+' operación(es) · Total: '+fmt(rows.reduce((s,o)=>s+(o.price||0),0))+' € · ✋ Km manuales</p><div class="table-wrap"><table class="history-table">'+cols+'<thead><tr>'+columns.map(([key,label])=>'<th scope="col"><button data-sort="'+key+'">'+label+(sort.key===key?(sort.dir===1?" ↑":" ↓"):"")+'</button></th>').join("")+'<th scope="col">Acciones</th></tr></thead><tbody>'+
- (rows.length?rows.map(o=>'<tr>'+columns.map(([key])=>'<td'+(key==="comments"?' class="comments-cell"':'')+'>'+historyCell(o,key)+'</td>').join("")+'<td><button class="secondary" data-edit="'+esc(o.id)+'">Editar</button> <button class="danger" data-del="'+esc(o.id)+'">Eliminar</button></td></tr>').join(""):'<tr><td class="empty-history" colspan="'+(columns.length+1)+'">No hay operaciones.</td></tr>')+'</tbody></table></div>';
+ $("records").innerHTML='<p class="muted">'+rows.length+' operación(es) · Total: '+fmt(rows.reduce((s,o)=>s+(o.price||0),0))+' € · ✋ Km manuales</p><div class="history-top"><input type="range" id="historyTopScroll" min="0" max="0" value="0" step="1" aria-label="Desplazamiento horizontal del historial"></div><div class="table-wrap history-scroll" id="historyScroll" tabindex="0" aria-label="Tabla de historial desplazable"><table class="history-table">'+cols+'<thead><tr>'+historyColumns.map(([key,label])=>'<th scope="col"><button data-sort="'+key+'">'+label+(sort.key===key?(sort.dir===1?" ↑":" ↓"):"")+'</button></th>').join("")+'<th scope="col">Acciones</th></tr></thead><tbody>'+
+ (rows.length?rows.map(o=>'<tr>'+historyColumns.map(([key])=>'<td'+(key==="comments"?' class="comments-cell"':'')+'>'+historyCell(o,key)+'</td>').join("")+'<td><button class="secondary" data-edit="'+esc(o.id)+'">Editar</button> <button class="danger" data-del="'+esc(o.id)+'">Eliminar</button></td></tr>').join(""):'<tr><td class="empty-history" colspan="'+(historyColumns.length+1)+'">No hay operaciones.</td></tr>')+'</tbody></table></div>';
+ connectHistoryScroll(previousLeft);
  document.querySelectorAll("[data-sort]").forEach(b=>b.onclick=()=>{sort={key:b.dataset.sort,dir:sort.key===b.dataset.sort?-sort.dir:1};renderRows()});
  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{editId=b.dataset.edit;page="new";render()});
  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=guard(async()=>{if(!confirm("¿Eliminar esta operación? Los cálculos posteriores se actualizarán."))return;const next=structuredClone(data);next.operations=next.operations.filter(o=>o.id!==b.dataset.del);await commit(next,"Operación eliminada.")}));
@@ -249,7 +310,7 @@ function validBackup(d){
  if(!d||d.schema!==1||!["vehicles","places","operations"].every(k=>Array.isArray(d[k])))fail();
  const str=v=>typeof v==="string", id=v=>str(v)&&v.length>0, num=v=>v===null||(typeof v==="number"&&Number.isFinite(v)&&v>=0);
  for(const k of ["vehicles","places","operations"]){if(!d[k].every(x=>x&&id(x.id))||new Set(d[k].map(x=>x.id)).size!==d[k].length)fail()}
- if(!d.vehicles.every(v=>str(v.name)&&v.name.trim()&&TYPES.includes(v.type)&&FUELS.includes(v.fuel)&&str(v.plate)&&typeof v.adblue==="boolean"&&(v.alertAdblueKm===undefined||validThreshold(v.alertAdblueKm))&&(v.alertAntiCrystalKm===undefined||validThreshold(v.alertAntiCrystalKm)))||new Set(d.vehicles.map(v=>norm(v.name))).size!==d.vehicles.length)fail();
+ if(!d.vehicles.every(v=>str(v.name)&&v.name.trim()&&TYPES.includes(v.type)&&FUELS.includes(v.fuel)&&str(v.plate)&&typeof v.adblue==="boolean"&&(v.iconColor===undefined||validColor(v.iconColor))&&(v.alertAdblueKm===undefined||validThreshold(v.alertAdblueKm))&&(v.alertAntiCrystalKm===undefined||validThreshold(v.alertAntiCrystalKm)))||new Set(d.vehicles.map(v=>norm(v.name))).size!==d.vehicles.length)fail();
  if(!d.places.every(p=>str(p.name)&&p.name.trim()&&norm(p.name)!=="genérico"&&Array.isArray(p.ops)&&p.ops.length&&p.ops.every(x=>OPS.includes(x)))||new Set(d.places.map(p=>norm(p.name))).size!==d.places.length)fail();
  if(!d.operations.every(o=>OPS.includes(o.op)&&d.vehicles.some(v=>v.id===o.vehicleId)&&(o.establishmentId===""||d.places.some(p=>p.id===o.establishmentId))&&str(o.date)&&/^\d{4}-\d{2}-\d{2}$/.test(o.date)&&Number.isFinite(Date.parse(o.date))&&typeof o.created==="number"&&Number.isFinite(o.created)&&str(o.concept)&&["consumption","odometer","liters","price","manualDistance"].every(k=>num(o[k]))&&(o.comments===undefined||(str(o.comments)&&o.comments.length<=250))&&(o.antiCrystal===undefined||typeof o.antiCrystal==="boolean")))fail();
  return d;

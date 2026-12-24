@@ -1,4 +1,11 @@
-# Fuel Tracker · v0.4.1 — Alertas AdBlue y mantenimiento
+# Fuel Tracker · v0.5.0 — Alertas AdBlue y mantenimiento
+
+## Cambios de v0.5.0
+
+- Historial: control horizontal superior siempre visible, desplazamiento táctil o nativo mantenido, cabeceras fijas dentro de un área de altura limitada. Fecha, Vehículo y Operación siguen fijas.
+- Los iconos de operación y anticristalizante incorporado se muestran junto a la operación. El CSV conserva el campo de anticristalizante y los textos originales.
+- Iconos C3, F3 y M2; Otro es una interrogación. Ficha de vehículo con color opcional, blanco por defecto. El campo iconColor se sincroniza como parte de la ficha; los datos anteriores no necesitan migración.
+- Alertas independientes: verde con producto y pulgar cuando está dentro del umbral, ámbar con producto y triángulo si lo supera, gris sin referencia válida. Kilómetros restantes calculados como umbral menos distancia y redondeados a la centena más próxima. Es una estimación del umbral personal, no del nivel físico del depósito.
 
 ## Cambios de v0.4.1
 
@@ -24,7 +31,7 @@ Los avisos se basan en datos registrados, no en medición del nivel de líquido 
 
 1. Exporta una copia JSON en Copias > Exportar copia completa antes de actualizar. Conserva cualquier copia local independiente.
 2. Descomprime el ZIP y sube los archivos a la raíz del mismo repositorio GitHub. No subas el ZIP ni los JSON de respaldo.
-3. Tras finalizar GitHub Pages, abre la URL habitual. Comprueba que figura «Versión 0.4.1». Actualiza todos los dispositivos; si fuera preciso recarga con Ctrl + F5 en el ordenador. No borres datos del navegador ni reinstales la PWA.
+3. Tras finalizar GitHub Pages, abre la URL habitual. Comprueba que figura «Versión 0.5.0». Actualiza todos los dispositivos; si fuera preciso recarga con Ctrl + F5 en el ordenador. No borres datos del navegador ni reinstales la PWA.
 4. No necesitas cambiar Firebase, reglas, proyecto ni importar de nuevo los registros.
 
 ## Compatibilidad
