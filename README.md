@@ -1,11 +1,19 @@
-# Mis vehículos — v0.6.0
+# Mis vehículos — v0.6.1
 
 ## Actualización
 
 1. Exporta una copia JSON completa en modo nube y conserva cualquier dato local independiente.
 2. Descomprime este ZIP y sube su contenido a la raíz del mismo repositorio GitHub. No publiques copias de seguridad.
-3. Comprueba que la URL habitual indica Versión 0.6.0. Si es necesario, recarga la página. No borres datos del navegador.
+3. Comprueba que la URL habitual indica Versión 0.6.1. Si es necesario, recarga la página. No borres datos del navegador.
 4. Activa los proveedores de acceso y comprueba las reglas de seguridad según las instrucciones siguientes. No hace falta crear otro proyecto ni migrar datos.
+
+## Corrección de kilometraje en v0.6.1
+
+- Km totales: solo enteros no negativos; 159589, 159.589 y 159 589 son equivalentes. Se rechazan decimales, agrupaciones incorrectas y comas. Los demás campos numéricos conservan decimales.
+- Copias → Revisar kilometraje detecta registros históricos no enteros y posibles enteros erróneos (por ejemplo 150 procedente de 150.000 si las referencias cercanas lo apoyan). Los decimales ofrecen multiplicar por 1.000 cuando es posible obtener un entero; los sospechosos enteros no se seleccionan automáticamente. Revisa todo con los apuntes originales y ajusta las propuestas antes de guardar. No todos los errores enteros son detectables.
+- La vista previa muestra las distancias automáticas que cambiarán según los cálculos de esta versión. Los odómetros inválidos no se utilizan como referencias válidas. Se guarda una copia JSON anterior, después se actualizan únicamente los registros seleccionados, conservando las distancias manuales e IDs. No se ejecuta una migración al abrir.
+- Ayuda y FAQ: dos pestañas, Guía básica para principiantes e Información detallada.
+- Si ya configuraste Formspree, conserva el config.js existente en GitHub en vez de reemplazarlo por el que viene vacío en esta distribución.
 
 ## Novedades
 

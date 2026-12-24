@@ -62,7 +62,7 @@ const thresholdFor=(v,kind)=>{const n=kind==="adblue"?v.alertAdblueKm:v.alertAnt
 function alertStatus(source=data){
   const results=[];
   for(const v of source.vehicles.filter(v=>v.adblue)){
-    const records=source.operations.filter(o=>o.vehicleId===v.id&&Number.isFinite(o.odometer)&&o.odometer>=0).sort(order);
+    const records=source.operations.filter(o=>o.vehicleId===v.id&&validOdometer(o.odometer)).sort(order);
     const current=records.at(-1);
     for(const kind of ["adblue","antiCrystal"]){
       const last=records.filter(o=>o.op==="AdBlue"&&(kind==="adblue"||o.antiCrystal===true)).at(-1);
@@ -76,7 +76,7 @@ function alertStatus(source=data){
 function maintenanceAlerts(source=data){
  const results=[];
  for(const v of source.vehicles){
-  const records=source.operations.filter(o=>o.vehicleId===v.id&&Number.isFinite(o.odometer)&&o.odometer>=0).sort(order),current=records.at(-1);
+  const records=source.operations.filter(o=>o.vehicleId===v.id&&validOdometer(o.odometer)).sort(order),current=records.at(-1);
   for(const [kind,label,field] of MAINT){
    const limit=v[field];if(!validThreshold(limit))continue;
    const last=records.filter(o=>o.op==="Revisión"&&(kind==="revision"||o.maintenance?.[kind]?.checked===true)).at(-1);
@@ -96,6 +96,7 @@ const approxRemaining=a=>Math.max(0,Math.round((a.limit-a.distance)/100)*100);
 function alertMarkup(){
   const alerts=alertStatus(),maintenance=maintenanceAlerts();
   return '<section class="alerts" aria-label="Alertas de kilometraje">'+
+    (repairCandidates().length?'<div class="km-alert">Hay kilómetros totales que podrían necesitar revisión. <button id="reviewOdometer" type="button" class="secondary">Revisar kilometraje</button></div>':"")+
     (!alerts.length&&!maintenance.length?'<div class="alert-ok">No hay vehículos con AdBlue.</div>':"")+
     alerts.map(a=>{
       const product=a.kind==="adblue"?"AdBlue":"anticristalizante",icon=productIcon(a.kind),name=esc(a.name);
@@ -106,7 +107,7 @@ function alertMarkup(){
     maintenance.map(a=>'<div class="km-alert alert-line">'+maintenanceIcon(a.kind,a.label)+'<div><strong>⚠ '+esc(a.name)+' — '+esc(a.label)+'</strong><div>'+fmt(a.distance)+' km desde el último registro válido · umbral '+fmt(a.limit)+' km</div></div></div>').join("")+
     (alerts.length||maintenance.length?'<p class="muted alert-note">Estimación según el umbral personal y el kilometraje registrado; no indica el nivel real ni recomienda añadir productos.</p><button id="openThresholds" class="secondary" type="button">Umbrales de alertas</button>':"")+'</section>';
 }
-function bindAlertActions(){if($("openThresholds"))$("openThresholds").onclick=()=>navigate("thresholds")}
+function bindAlertActions(){if($("openThresholds"))$("openThresholds").onclick=()=>navigate("thresholds");if($("reviewOdometer"))$("reviewOdometer").onclick=()=>navigate("repair")}
 function renderThresholds(){
  const vehicles=data.vehicles;
  $("content").innerHTML='<div class="panel"><h2>Umbrales de alertas</h2><p class="muted">Intervalos personales por vehículo. Deja vacío un intervalo de mantenimiento para desactivarlo.</p>'+
@@ -129,13 +130,22 @@ function previous(o,source=data.operations){
   if(!hasDistance(o.op))return undefined;
   return source.filter(r=>r.id!==o.id&&r.vehicleId===o.vehicleId&&r.op===o.op&&order(r,o)<0&&(o.op!=="Repostaje"||r.odometer!=null)).sort(order).at(-1);
 }
-function derived(o){
-  const prev=previous(o);
-  const automatic=hasDistance(o.op)&&prev&&prev.odometer!=null&&o.odometer!=null&&o.odometer>=prev.odometer?o.odometer-prev.odometer:null;
+function derived(o,source=data.operations){
+  const prev=previous(o,source);
+  const automatic=hasDistance(o.op)&&prev&&validOdometer(prev.odometer)&&validOdometer(o.odometer)&&o.odometer>=prev.odometer?o.odometer-prev.odometer:null;
   const distance=isFluid(o.op)&&o.manualDistance!=null?o.manualDistance:automatic;
   return {distance,unit:isFluid(o.op)&&o.liters>0&&o.price!=null?o.price/o.liters:null,real:isFluid(o.op)&&o.liters!=null&&distance>0?o.liters/distance*100:null,cost:isFluid(o.op)&&o.price!=null&&distance>0?o.price/distance:null};
 }
-function number(id){const raw=$(id).value.trim().replace(",",".");if(!raw)return null;const n=Number(raw);if(!/^\d+(\.\d+)?$/.test(raw)||!Number.isFinite(n)||n<0)throw new Error("Introduce un número válido en "+$(id).labels?.[0]?.textContent);return n}
+const validOdometer=n=>Number.isSafeInteger(n)&&n>=0;
+function parseOdometer(raw){
+ const value=String(raw).trim();if(!value)return null;
+ // Spanish thousands separators (dot or space); no decimal fractions.
+ if(!/^\d+$/.test(value)&&!/^\d{1,3}(?:\.\d{3})+$/.test(value)&&!/^\d{1,3}(?:[ \u00a0\u202f]\d{3})+$/.test(value))throw Error("Km totales: introduce un número entero, por ejemplo 159589 o 159.589. No se admiten decimales.");
+ const n=Number(value.replace(/[. \u00a0\u202f]/g,""));
+ if(!validOdometer(n))throw Error("Km totales fuera de rango.");
+ return n;
+}
+function number(id){if(id==="odometer")return parseOdometer($(id).value);const raw=$(id).value.trim().replace(",",".");if(!raw)return null;const n=Number(raw);if(!/^\d+(\.\d+)?$/.test(raw)||!Number.isFinite(n)||n<0)throw new Error("Introduce un número válido en "+$(id).labels?.[0]?.textContent);return n}
 function notice(msg="",error=false){$("status").textContent=msg;$("status").classList.toggle("error",error)}
 function guard(fn){return async e=>{e?.preventDefault();if(busy)return;busy=true;try{await fn(e)}catch(err){notice(err.message||"No se pudo completar la operación.",true)}finally{busy=false}}}
 async function commit(next,msg){await saveData(next);data=next;render();notice(msg)}
@@ -153,6 +163,7 @@ function render(){
   if(page==="login")return renderLogin();
   if(page==="feedback")return renderFeedback();
   if(page==="help")return renderHelp();
+  if(page==="repair")return renderOdometerRepair();
 }
 function renderOperation(){
   const old=data.operations.find(o=>o.id===editId),draftId=old?.id||uid(),draftCreated=old?.created??Date.now();
@@ -201,7 +212,7 @@ function renderOperation(){
       if(!p||(!p.ops.includes(op)&&!historical))throw Error("El establecimiento no está asociado a esta operación.");
     }
     const prev=previous(o);
-    if(prev&&prev.odometer!=null&&o.odometer!=null&&o.odometer<prev.odometer&&o.manualDistance==null)
+    if(prev&&validOdometer(prev.odometer)&&validOdometer(o.odometer)&&o.odometer<prev.odometer&&o.manualDistance==null)
       throw Error("El kilometraje es inferior al anterior de esta misma operación."+(fluid?" Corrígelo o introduce los km depósito manualmente.":" Comprueba el kilometraje introducido."));
     if(old&&!sameKind&&!confirm("¿Cambiar el tipo de operación? Los campos que no correspondan al nuevo tipo se vaciarán."))return;
     selection=v.id; const next=structuredClone(data);next.operations=next.operations.filter(r=>r.id!==o.id);next.operations.push(o);
@@ -220,7 +231,8 @@ function showOpFields(old,carriedKm){
   if(op==="Repostaje"){
     fields+=input("concept","Concepto",old?.concept||vehicle($("vehicle").value)?.fuel||"","readonly")+input("consumption","L/100 km (manual)",old?.consumption,n);
   }
-  fields+=input("odometer","Km totales",carriedKm??old?.odometer,n);
+  fields+=input("odometer","Km totales",carriedKm??old?.odometer,'inputmode="numeric" autocomplete="off" placeholder="Ej. 159589"');
+  if(old?.odometer!=null&&!validOdometer(old.odometer))fields+='<p class="full muted">Este registro tiene un kilometraje anterior no válido. Comprueba el valor antes de guardar o usa Copias → Revisar kilometraje.</p>';
   if(hasDistance(op))fields+=distanceField(op,old);
   if(fluid){
     fields+=input("liters","Litros al llenar",old?.liters,n)+input("price","Precio total (€)",old?.price,n);
@@ -253,7 +265,7 @@ function updateOp(){
   if($("distance")){
     if($("distance").readOnly)$("distance").value=d.distance??"";
     const label=op==="Revisión"?"Revisión anterior":op==="AdBlue"?"AdBlue anterior":"Repostaje anterior";
-    $("prevKm").textContent=prev?(prev.odometer!=null?label+": "+fmt(prev.odometer)+" km":label+" sin km informados"):"Sin "+(op==="Revisión"?"revisión":op==="AdBlue"?"AdBlue":"repostaje")+" anterior";
+    $("prevKm").textContent=prev?(validOdometer(prev.odometer)?label+": "+fmt(prev.odometer)+" km":label+" sin km válidos"):"Sin "+(op==="Revisión"?"revisión":op==="AdBlue"?"AdBlue":"repostaje")+" anterior";
   }
   if($("unit"))$("unit").textContent=d.unit==null?"—":fmt(d.unit,3)+" €";
   if($("real"))$("real").textContent=d.real==null?"—":fmt(d.real)+" L/100";
@@ -305,6 +317,7 @@ function manualDistanceIcon(o){
 function actionIcon(kind){return svgIcon(kind==="edit"?"Editar":"Eliminar","0 0 24 24",'<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(kind==="edit"?'<path d="m15 4 5 5-11 11-6 1 1-6z M13 6l5 5"/>':'<path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7"/>')+'</g>');}
 function historyCell(o,key){
   if(key==="vehicle"){const v=vehicle(o.vehicleId),m=displayMode(v);return '<span class="vehicle-display" title="'+esc(o.vehicle||"")+'">'+(m!=="name"?vehicleIcon(v):"")+(m!=="icon"?'<span>'+esc(o.vehicle||"—")+'</span>':"")+'</span>'}
+  if(key==="odometer"&&o.odometer!=null&&!validOdometer(o.odometer))return '<span class="invalid-odometer" title="Kilometraje pendiente de revisión">⚠ '+esc(String(o.odometer))+'</span>';
   if(key==="comments"&&o.op==="Revisión")return '<button type="button" class="summary-link" data-edit="'+esc(o.id)+'">Ver resumen</button>';
   if(key==="op")return '<span class="op-icons">'+operationIcon(o.op)+(o.op==="AdBlue"&&o.antiCrystal===true?productIcon("antiCrystal"):"")+'</span>';
   const value=key==="date"?dateFmt(o[key]):typeof o[key]==="number"?fmt(o[key],["unit","cost"].includes(key)?3:2):o[key]??"—";
@@ -352,9 +365,10 @@ function validBackup(d){
 }
 function renderSettings(){
  const cloud=mode==="cloud";
- $("content").innerHTML='<div class="panel"><h2>Copias y ajustes</h2><h3>Copia de seguridad</h3><p class="muted">Descarga todos los registros del modo activo ('+(cloud?"nube":"local")+') en JSON. Guarda la copia fuera del navegador.</p><button id="backup">Exportar copia completa</button><hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>'+(cloud?"Importar copia sin borrar":"Restaurar copia local")+'</h3><p class="muted">'+(cloud?"Se añaden únicamente registros nuevos. Los registros existentes no se sobrescriben; los conflictos se muestran antes de importar.":"La restauración local sustituye los datos locales; exporta una copia antes. No afecta a Firebase.")+'</p><input type="file" id="restoreFile" accept=".json,application/json"><div class="actions"><button id="restore" class="'+(cloud?"primary":"danger")+'">'+(cloud?"Combinar copia con Firebase":"Restaurar copia local")+'</button></div>'+
+ $("content").innerHTML='<div class="panel"><h2>Copias y ajustes</h2><h3>Reparación de kilometraje</h3><p class="muted">Detecta kilómetros totales afectados por el antiguo separador de miles, con vista previa y copia de seguridad.</p><button id="repairOdometer" type="button" class="secondary">Revisar kilometraje</button><hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>Copia de seguridad</h3><p class="muted">Descarga todos los registros del modo activo ('+(cloud?"nube":"local")+') en JSON. Guarda la copia fuera del navegador.</p><button id="backup">Exportar copia completa</button><hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>'+(cloud?"Importar copia sin borrar":"Restaurar copia local")+'</h3><p class="muted">'+(cloud?"Se añaden únicamente registros nuevos. Los registros existentes no se sobrescriben; los conflictos se muestran antes de importar.":"La restauración local sustituye los datos locales; exporta una copia antes. No afecta a Firebase.")+'</p><input type="file" id="restoreFile" accept=".json,application/json"><div class="actions"><button id="restore" class="'+(cloud?"primary":"danger")+'">'+(cloud?"Combinar copia con Firebase":"Restaurar copia local")+'</button></div>'+
  (cloud?'<hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>Datos locales de este dispositivo</h3><p class="muted">Importa los datos de la versión 0.1.0. Conservamos la base local original incluso después de importar. Los IDs ya existentes no se duplican.</p><div class="actions"><button id="importLocal">Importar datos locales</button><button id="backupLocal" class="secondary">Exportar copia local original</button></div>':'')+
  '<hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><p class="muted">'+(cloud?"La edición en Firebase necesita conexión. Los datos se sincronizan al confirmar cada cambio. No subas copias al repositorio público.":"El modo local no sincroniza. Conecta con Google para usar la nube.")+'</p><p>'+data.vehicles.length+' vehículo(s) · '+data.places.length+' establecimiento(s) · '+data.operations.length+' operación(es)</p></div>';
+ $("repairOdometer").onclick=()=>navigate("repair");
  $("backup").onclick=()=>download("vehiculos-copia-"+today()+".json",JSON.stringify(data,null,2),"application/json");
  $("restore").onclick=guard(async()=>{const file=$("restoreFile").files[0];if(!file)throw Error("Selecciona una copia JSON.");let next;try{next=validBackup(JSON.parse(await file.text()))}catch(err){throw Error("No se pudo leer la copia: "+err.message)}
  if(cloud){await mergeIntoCloud(next);return}
@@ -377,15 +391,78 @@ function renderFeedback(){
  $("feedbackForm").onsubmit=guard(async()=>{
   if(!configured)throw Error("Formulario no configurado.");
   const message=$("feedbackMessage").value.trim();if(!message||message.length>2000)throw Error("Escribe un mensaje de hasta 2000 caracteres.");
-  const body={topic:$("feedbackTopic").value,message,version:"0.6.0",_gotcha:$("feedbackTrap").value};
+  const body={topic:$("feedbackTopic").value,message,version:"0.6.1",_gotcha:$("feedbackTrap").value};
   const reply=$("feedbackReply").value.trim();if(reply)body.email=reply;
   const response=await fetch("https://formspree.io/f/"+FEEDBACK_FORM_ID,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});
   if(!response.ok)throw Error("No se pudo enviar el mensaje. Conserva el texto y vuelve a intentarlo.");
   $("feedbackMessage").value="";$("feedbackReply").value="";dirty=false;notice("Mensaje recibido por el servicio de feedback. ¡Gracias!");
  });
 }
+let helpTab="basic";
 function renderHelp(){
- $("content").innerHTML='<div class="panel help-panel"><h2>Ayuda y FAQ</h2>'+HELP_HTML+'</div>';
+ $("content").innerHTML='<div class="panel help-panel"><h2>Ayuda y FAQ</h2><div class="tabs help-tabs"><button id="helpBasic" type="button" class="'+(helpTab==="basic"?"active":"")+'">Guía básica para principiantes</button><button id="helpDetail" type="button" class="'+(helpTab==="detail"?"active":"")+'">Información detallada</button></div>'+(helpTab==="basic"?HELP_BASIC:HELP_DETAIL)+'</div>';
+ $("helpBasic").onclick=()=>{helpTab="basic";renderHelp()};$("helpDetail").onclick=()=>{helpTab="detail";renderHelp()};
+}
+function repairCandidates(source=data){
+ const result=[];
+ for(const v of source.vehicles){
+  const records=source.operations.filter(o=>o.vehicleId===v.id&&o.odometer!=null).sort(order);
+  for(let i=0;i<records.length;i++){
+   const o=records[i],n=o.odometer;
+   if(typeof n!=="number"||!Number.isFinite(n))continue;
+   const multiplied=n*1000,rounded=Math.round(multiplied),suggestion=validOdometer(rounded)&&Math.abs(multiplied-rounded)<0.000001?rounded:null;
+   const prev=records.slice(0,i).reverse().find(x=>validOdometer(x.odometer)&&x.odometer>n*10);
+   const next=records.slice(i+1).find(x=>validOdometer(x.odometer)&&x.odometer>n*10);
+   const neighbors=[prev,next].filter(Boolean).map(x=>x.odometer);
+   if(!validOdometer(n)){
+    result.push({id:o.id,date:o.date,vehicle:v.name,op:o.op,raw:n,suggestion,kind:"decimal",neighbors});continue;
+   }
+   // Lost .000, .010 etc. whose numeric form was already an integer: only flag when a nearby reference supports the hypothesis.
+   if(n>0&&suggestion!==null&&neighbors.some(x=>Math.abs(x-suggestion)<=Math.max(1000,Math.min(10000,suggestion*.1)))){
+    result.push({id:o.id,date:o.date,vehicle:v.name,op:o.op,raw:n,suggestion,kind:"suspect",neighbors});
+   }
+  }
+ }
+ return result;
+}
+function repairPlan(source,edits){
+ const next=structuredClone(source);
+ for(const [id,value] of edits){
+  if(!validOdometer(value))throw Error("El kilometraje corregido tiene que ser un entero no negativo.");
+  const row=next.operations.find(o=>o.id===id);if(!row)throw Error("El registro ya no existe. Sincroniza y revisa de nuevo.");
+  row.odometer=value;
+ }
+ return next;
+}
+function repairImpact(before,after){
+ const changes=[];
+ for(const o of before.operations){
+  if(!hasDistance(o.op)||(isFluid(o.op)&&o.manualDistance!=null))continue;
+  const n=after.operations.find(x=>x.id===o.id);
+  if(!n)continue;
+  const old=derived(o,before.operations).distance,value=derived(n,after.operations).distance;
+  if(old!==value)changes.push({id:o.id,date:o.date,vehicle:before.vehicles.find(v=>v.id===o.vehicleId)?.name||"",op:o.op,old,value});
+ }
+ return changes;
+}
+function renderOdometerRepair(){
+ const list=repairCandidates();
+ $("content").innerHTML='<div class="panel"><h2>Revisar kilometraje</h2><p>El kilometraje total debe ser entero. El error anterior podía convertir 159.589 en 159,589 km. Los valores decimales se proponen multiplicados por 1.000; los enteros sospechosos requieren revisión manual.</p><p class="muted">Comprueba los valores con tus registros originales. No se modifica nada hasta guardar. Conservamos todos los km manuales y recalculamos automáticamente los demás.</p>'+
+ (!list.length?'<p>No se han detectado kilómetros decimales ni enteros sospechosos en los datos actuales. Otros errores enteros pueden requerir una comprobación manual en el historial.</p><button id="repairBack" type="button">Volver a Copias</button>':
+ '<form id="repairForm">'+list.map((c,i)=>'<div class="repair-item"><label><input id="repair-check-'+i+'" type="checkbox" '+(c.kind==="decimal"&&c.suggestion!==null?'checked':'')+'> '+esc(c.vehicle)+' · '+esc(dateFmt(c.date))+' · '+esc(c.op)+'</label><div class="muted">Guardado: '+esc(String(c.raw))+' km · '+(c.kind==="suspect"?"Entero sospechoso, comprueba el valor":"Kilometraje no entero")+(c.neighbors.length?' · Referencias próximas: '+c.neighbors.map(x=>fmt(x,0)).join(' / ')+' km':"")+'</div>'+input("repair-value-"+i,"Km totales corregidos",c.suggestion??"", 'inputmode="numeric"')+'</div>').join("")+'<div id="repairImpact"></div><div class="actions"><button type="submit">Guardar correcciones</button><button id="repairBack" type="button" class="secondary">Cancelar</button></div></form>')+'</div>';
+ $("repairBack").onclick=()=>navigate("settings");if(!list.length)return;
+ const edits=()=>list.flatMap((c,i)=>{if(!$("repair-check-"+i).checked)return [];const v=parseOdometer($("repair-value-"+i).value);if(v===null)throw Error("Indica el kilometraje corregido.");return [[c.id,v]]});
+ const preview=()=>{try{const selected=edits(),next=repairPlan(data,selected),impacts=repairImpact(data,next);$("repairImpact").innerHTML='<h3>Vista previa</h3><p>'+selected.length+' registros seleccionados. '+impacts.length+' distancias automáticas cambiarán.</p>'+(!impacts.length?"":'<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Vehículo</th><th>Operación</th><th>Antes</th><th>Después</th></tr></thead><tbody>'+impacts.map(r=>'<tr><td>'+esc(dateFmt(r.date))+'</td><td>'+esc(r.vehicle)+'</td><td>'+esc(r.op)+'</td><td>'+fmt(r.old,3)+'</td><td>'+fmt(r.value,3)+'</td></tr>').join("")+'</tbody></table></div>')}catch(e){$("repairImpact").textContent=e.message}};
+ list.forEach((c,i)=>{$("repair-check-"+i).checked=c.kind==="decimal"&&c.suggestion!==null;$("repair-check-"+i).onchange=preview;$("repair-value-"+i).oninput=preview});preview();
+ $("repairForm").onsubmit=guard(async()=>{
+  const selected=edits();if(!selected.length)throw Error("Selecciona al menos un registro.");
+  if(selected.length>400)throw Error("Selecciona como máximo 400 registros por reparación.");
+  if(mode==="cloud"&&(!cloudReady||remoteRevision>cloudRevision))throw Error("Sincroniza primero con Firebase y vuelve a revisar.");
+  const next=repairPlan(data,selected);validBackup(next);
+  if(!confirm("¿Corregir "+selected.length+" registros y recalcular las distancias automáticas? Se descargará una copia JSON de los datos anteriores."))return;
+  download("mis-vehiculos-antes-de-reparar-"+today()+".json",JSON.stringify(data,null,2),"application/json");
+  await commit(next,"Kilometrajes corregidos. Los kilómetros manuales se han conservado.");
+ });
 }
 
 start();
