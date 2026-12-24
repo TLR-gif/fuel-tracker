@@ -1,10 +1,10 @@
-# Mis vehículos — v0.6.1
+# Mis vehículos — v0.6.2
 
 ## Actualización
 
 1. Exporta una copia JSON completa en modo nube y conserva cualquier dato local independiente.
 2. Descomprime este ZIP y sube su contenido a la raíz del mismo repositorio GitHub. No publiques copias de seguridad.
-3. Comprueba que la URL habitual indica Versión 0.6.1. Si es necesario, recarga la página. No borres datos del navegador.
+3. Comprueba que la URL habitual indica Versión 0.6.2. Si es necesario, recarga la página. No borres datos del navegador.
 4. Activa los proveedores de acceso y comprueba las reglas de seguridad según las instrucciones siguientes. No hace falta crear otro proyecto ni migrar datos.
 
 ## Corrección de kilometraje en v0.6.1
@@ -13,9 +13,27 @@
 - Copias → Revisar kilometraje detecta registros históricos no enteros y posibles enteros erróneos (por ejemplo 150 procedente de 150.000 si las referencias cercanas lo apoyan). Los decimales ofrecen multiplicar por 1.000 cuando es posible obtener un entero; los sospechosos enteros no se seleccionan automáticamente. Revisa todo con los apuntes originales y ajusta las propuestas antes de guardar. No todos los errores enteros son detectables.
 - La vista previa muestra las distancias automáticas que cambiarán según los cálculos de esta versión. Los odómetros inválidos no se utilizan como referencias válidas. Se guarda una copia JSON anterior, después se actualizan únicamente los registros seleccionados, conservando las distancias manuales e IDs. No se ejecuta una migración al abrir.
 - Ayuda y FAQ: dos pestañas, Guía básica para principiantes e Información detallada.
-- Si ya configuraste Formspree, conserva el config.js existente en GitHub en vez de reemplazarlo por el que viene vacío en esta distribución.
+- El config.js de esta versión conserva el ID de Formspree previamente configurado.
 
-## Novedades
+## Novedades de 0.6.2
+
+- Nombre de pestaña «Nuevo registro», recomendación de girar el móvil en Historial (pantallas estrechas en vertical), icono de AdBlue en ficha y casilla Nitro de broma. Si se marca, el guardado queda bloqueado; nunca se almacena el valor Nitro.
+- Menú con los resúmenes y texto de feedback con humor.
+- Formspree ya configurado con el ID existente, sin mostrar la dirección de destino.
+- Firebase Auth usa idioma es. Los avisos de registro y recuperación recomiendan revisar Spam o Correo no deseado. No se controla la clasificación del correo.
+- Nueva página propia auth-action.html para confirmar correo, restablecer contraseña, recuperar correo y confirmar cambio de correo, con el mismo estilo. El código de un solo uso se valida mediante Firebase y el enlace de retorno es fijo a la app. Para enlaces de acceso sin contraseña, se devuelve el flujo a la aplicación. La página no sustituye automáticamente la página alojada por Firebase: es necesario configurar el enlace desde la consola.
+
+### Activar la pantalla de confirmación propia (después de subir la versión)
+
+1. Comprueba que https://tlr-gif.github.io/fuel-tracker/auth-action.html carga y muestra «Enlace incompleto» sin parámetros; es lo esperado.
+2. Firebase Console → mismo proyecto → Authentication → Templates (Plantillas).
+3. Edita una plantilla de verificación de correo (icono lápiz); busca Customize action URL (Personalizar URL de acción).
+4. Indica exactamente https://tlr-gif.github.io/fuel-tracker/auth-action.html y guarda. La URL personalizada se aplica a todas las plantillas de gestión de cuenta.
+5. Comprueba el idioma de las plantillas si se ofrece selector de idioma. La aplicación ya solicita español mediante auth.languageCode. Si el proyecto tiene plantillas personalizadas en inglés, puedes cambiarlas en la consola conservando los marcadores de Firebase, especialmente el enlace. Comprueba los campos que permite editar el plan actual.
+6. Prueba con una cuenta nueva, verifica el correo, solicita un restablecimiento de contraseña y un enlace de acceso sin contraseña. No reutilices códigos antiguos. Si hay un problema, vuelve a la URL de acción anterior en la consola. No cambies las reglas de Firestore ni el proyecto.
+Documentación oficial: https://firebase.google.com/docs/auth/custom-email-handler y https://firebase.google.com/docs/auth/customize-auth-emails
+
+## Novedades anteriores
 
 - Nuevo nombre y lema; sección Ayuda y FAQ integrada en el menú.
 - Lápiz y papelera al comienzo de cada fila, con confirmación al eliminar; cuatro primeras columnas fijas. Control superior de desplazamiento y encabezados fijos se mantienen.
@@ -24,7 +42,7 @@
 - Revisión: casillas de filtros, aceite y neumáticos con notas independientes de 50 caracteres. Comentario general de 250. En historial «Ver resumen» abre la edición de la revisión.
 - Alertas de mantenimiento independientes, opcionales, deshabilitadas hasta configurar un umbral positivo. Solo alertan al superar el intervalo con referencias válidas. Las referencias son por vehículo y por concepto; las revisiones sin casilla marcada no reinician el subcontador.
 - Métodos de acceso Google, enlace por correo y contraseña. Verificación de correo para registro por contraseña. No se modifica la identidad ni los documentos de las cuentas existentes.
-- Formulario de feedback con destinatario privado configurado en Formspree; no contiene una dirección de correo de destino en el código público. Hasta que se configure el ID, el envío está desactivado.
+- Formulario de feedback con destinatario privado configurado en Formspree; no contiene una dirección de correo de destino en el código público. El ID ya se configuró y el envío se comprobó en la versión anterior.
 - Copia previa a combinar: ahora guarda el estado actual de la nube antes de importar.
 
 ## A. Activar acceso en Firebase
@@ -59,7 +77,7 @@ Si hay otras aplicaciones o reglas, no las sustituyas automáticamente. No añad
 1. Crea una cuenta en https://formspree.io/ con el correo que recibirá los mensajes y verifícalo.
 2. Crea un formulario/proyecto y configura las notificaciones de envío para ese destinatario en el panel privado de Formspree. No actives una respuesta automática que revele tu dirección al usuario.
 3. Copia el ID del endpoint: si el servicio te proporciona https://formspree.io/f/abc123, el ID es abc123.
-4. Abre config.js en GitHub y reemplaza la cadena vacía por ese ID, por ejemplo:
+4. El ID ya está configurado en esta distribución. Si en el futuro necesitas cambiarlo, abre config.js y reemplaza el ID, por ejemplo:
    const FEEDBACK_FORM_ID = "abc123";
    No introduzcas el email ni otras credenciales.
 5. Guarda el cambio, espera a GitHub Pages y recarga conectado. Menú → Enviar feedback estará habilitado.

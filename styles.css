@@ -62,3 +62,22 @@ textarea:focus-visible{outline:3px solid #62c6bd;outline-offset:2px}.char-count{
 @media(max-width:550px){body{font-size:14px}header{padding:9px 10px}.brand{gap:7px}.brand img{width:34px;height:34px}.brand small{font-size:10px;line-height:1.2}.tabs{gap:5px;margin-bottom:7px}.tabs button{padding:7px;min-height:36px;font-size:12px}.syncbar{padding:6px 8px;gap:4px;margin-bottom:7px}.syncbar button{font-size:11px;min-height:31px;padding:4px 7px}.syncbar small{font-size:10px}.alerts{gap:4px;margin-bottom:8px}.alert-line{padding:6px 8px;gap:5px;font-size:11px}.alert-line>.app-icon{width:22px;height:22px}.alert-thumb{font-size:14px;line-height:22px}.km-alert strong{font-size:12px}.alert-note{font-size:10px}.alerts>button{padding:5px 8px;min-height:30px;font-size:11px}.operation-panel{padding:10px}.operation-panel .fields{gap:8px}.operation-panel .fields[style]{margin-top:8px!important}.operation-panel label{font-size:11px;margin-bottom:3px}.operation-panel input:not([type=checkbox]),.operation-panel select{min-height:36px;padding:6px 8px;font-size:16px}.operation-panel .inline button{min-height:36px;padding:5px;font-size:11px}.operation-heading{margin-bottom:8px}.operation-heading h2{font-size:19px}.operation-panel .metrics{padding:6px;margin:8px 0;gap:3px}.operation-panel .metric strong{font-size:13px}.operation-panel .metric small{font-size:10px}.operation-panel .actions{margin-top:10px}.operation-panel .actions button{min-height:40px;padding:8px}.operation-panel textarea{min-height:65px}.history-table .op-icons .app-icon{width:21px;height:21px}.row-actions button{min-width:22px;padding:2px}.row-actions .app-icon{width:16px;height:16px}.history-scroll{max-height:clamp(240px,65vh,680px)}}
 
 .repair-item{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}.repair-item>label{display:flex;align-items:center;gap:8px}.repair-item>label input{min-height:0;width:19px;height:19px}.repair-item .muted{margin:5px 0}.repair-item>div:last-child{margin-top:8px}.invalid-odometer{color:#985c12;font-weight:650}.help-tabs button{font-size:13px;white-space:normal}.help-panel h3{margin-top:18px}
+
+/* v0.6.2: menú con descripciones y avisos de registro. */
+nav#menu{width:min(310px,calc(100vw - 24px));max-height:calc(100dvh - 84px);overflow-y:auto;z-index:20}
+nav#menu button{padding:10px 12px;border-radius:8px;line-height:1.28}
+nav#menu button:hover,nav#menu button:focus-visible{background:#edf5f4}
+nav#menu button strong{display:block;font-size:15px;font-weight:750}
+nav#menu button small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:3px}
+.email-notice{background:#edf5f4;border-left:3px solid var(--accent);padding:10px 12px;border-radius:6px;color:var(--ink);font-size:13px;margin:12px 0}
+.history-orientation{display:none}
+@media (max-width:760px) and (orientation:portrait){.history-orientation{display:block;margin:0 0 12px}}
+.nitro-warning{color:#a52c29;font-weight:800;font-size:14px;margin:6px 0 10px}
+.auth-main{max-width:520px;padding-top:24px}
+.auth-action-panel{display:grid;gap:14px}
+.auth-action-panel h2,.auth-action-panel p{margin:0}
+.auth-action-panel #actionControls:empty{display:none}
+.auth-action-panel #actionControls label{margin-top:12px}
+.action-success{background:#e8f4ed;color:#246247;padding:12px;border:1px solid #c6e0d4;border-radius:9px}
+.action-error{background:#fee5e3;color:#8e2222;padding:12px;border-radius:9px}
+.auth-return{display:inline-block;color:var(--accent);font-weight:650;padding:8px 0}

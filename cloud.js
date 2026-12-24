@@ -10,13 +10,13 @@ const Cloud=(()=>{
  };
  const root="https://www.gstatic.com/firebasejs/13.5.1/";
  let A,F,auth,fire,initPromise;
- const requireUser=()=>{if(!auth?.currentUser)throw Error("Inicia sesión con Google.");return auth.currentUser.uid};
+ const requireUser=()=>{if(!auth?.currentUser)throw Error("Inicia sesión.");return auth.currentUser.uid};
  const meta=uid=>F.doc(fire,"users",uid,"metadata","state");
  const ref=(uid,kind,id)=>F.doc(fire,"users",uid,kind,id);
  function init(){
   if(!initPromise)initPromise=(async()=>{
    const [app,authentication,firestore]=await Promise.all([import(root+"firebase-app.js"),import(root+"firebase-auth.js"),import(root+"firebase-firestore.js")]);
-   A=authentication;F=firestore;const instance=app.initializeApp(config);auth=A.getAuth(instance);fire=F.getFirestore(instance);
+   A=authentication;F=firestore;const instance=app.initializeApp(config);auth=A.getAuth(instance);auth.languageCode="es";fire=F.getFirestore(instance);
    await auth.authStateReady();return auth.currentUser;
   })().catch(e=>{initPromise=null;throw e});
   return initPromise;
@@ -28,14 +28,18 @@ const Cloud=(()=>{
  function completeEmailLink(email,url){return A.signInWithEmailLink(auth,email,url).then(r=>r.user)}
  async function passwordLogin(email,password){
   const u=(await A.signInWithEmailAndPassword(auth,email,password)).user;
-  if(!u.emailVerified){try{await A.sendEmailVerification(u,{url:emailSettings().url})}finally{await A.signOut(auth)}throw Error("Verifica tu correo. Se ha solicitado un enlace de verificación; después vuelve a iniciar sesión.")}
+  if(!u.emailVerified){try{await A.sendEmailVerification(u,{url:emailSettings().url})}finally{await A.signOut(auth)}throw Error("Verifica tu correo. Se ha solicitado un enlace de verificación; revisa Spam o Correo no deseado y después vuelve a iniciar sesión.")}
   return u;
  }
  async function passwordRegister(email,password){
   const u=(await A.createUserWithEmailAndPassword(auth,email,password)).user;
   try{await A.sendEmailVerification(u,{url:emailSettings().url})}finally{await A.signOut(auth)}
  }
- function passwordReset(email){return A.sendPasswordResetEmail(auth,email)}
+ function passwordReset(email){return A.sendPasswordResetEmail(auth,email,{url:emailSettings().url})}
+ function checkEmailAction(code){return A.checkActionCode(auth,code)}
+ function applyEmailAction(code){return A.applyActionCode(auth,code)}
+ function verifyResetCode(code){return A.verifyPasswordResetCode(auth,code)}
+ function confirmReset(code,password){return A.confirmPasswordReset(auth,code,password)}
  function logout(){return A.signOut(auth)}
  function watch(callback){const uid=requireUser();return F.onSnapshot(meta(uid),s=>{if(!s.metadata.fromCache)callback(s.data()?.revision||0)},e=>console.warn("Sincronización",e.code))}
  function onAuth(callback){return A.onAuthStateChanged(auth,callback)}
@@ -80,5 +84,5 @@ const Cloud=(()=>{
    return revision+1;
   });
  }
- return {init,login,emailLink,isEmailLink,completeEmailLink,passwordLogin,passwordRegister,passwordReset,logout,watch,onAuth,read,write,get user(){return auth?.currentUser||null}};
+ return {init,login,emailLink,isEmailLink,completeEmailLink,passwordLogin,passwordRegister,passwordReset,checkEmailAction,applyEmailAction,verifyResetCode,confirmReset,logout,watch,onAuth,read,write,get user(){return auth?.currentUser||null}};
 })();
