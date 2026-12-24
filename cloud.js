@@ -22,6 +22,20 @@ const Cloud=(()=>{
   return initPromise;
  }
  function login(){return A.signInWithPopup(auth,new A.GoogleAuthProvider()).then(res=>res.user)}
+ function emailSettings(){return {url:new URL("./",location.href).href,handleCodeInApp:true}}
+ function emailLink(email){return A.sendSignInLinkToEmail(auth,email,emailSettings())}
+ function isEmailLink(url){return A.isSignInWithEmailLink(auth,url)}
+ function completeEmailLink(email,url){return A.signInWithEmailLink(auth,email,url).then(r=>r.user)}
+ async function passwordLogin(email,password){
+  const u=(await A.signInWithEmailAndPassword(auth,email,password)).user;
+  if(!u.emailVerified){try{await A.sendEmailVerification(u,{url:emailSettings().url})}finally{await A.signOut(auth)}throw Error("Verifica tu correo. Se ha solicitado un enlace de verificación; después vuelve a iniciar sesión.")}
+  return u;
+ }
+ async function passwordRegister(email,password){
+  const u=(await A.createUserWithEmailAndPassword(auth,email,password)).user;
+  try{await A.sendEmailVerification(u,{url:emailSettings().url})}finally{await A.signOut(auth)}
+ }
+ function passwordReset(email){return A.sendPasswordResetEmail(auth,email)}
  function logout(){return A.signOut(auth)}
  function watch(callback){const uid=requireUser();return F.onSnapshot(meta(uid),s=>{if(!s.metadata.fromCache)callback(s.data()?.revision||0)},e=>console.warn("Sincronización",e.code))}
  function onAuth(callback){return A.onAuthStateChanged(auth,callback)}
@@ -66,5 +80,5 @@ const Cloud=(()=>{
    return revision+1;
   });
  }
- return {init,login,logout,watch,onAuth,read,write,get user(){return auth?.currentUser||null}};
+ return {init,login,emailLink,isEmailLink,completeEmailLink,passwordLogin,passwordRegister,passwordReset,logout,watch,onAuth,read,write,get user(){return auth?.currentUser||null}};
 })();

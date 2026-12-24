@@ -1,53 +1,73 @@
-# Fuel Tracker · v0.5.0 — Alertas AdBlue y mantenimiento
-
-## Cambios de v0.5.0
-
-- Historial: control horizontal superior siempre visible, desplazamiento táctil o nativo mantenido, cabeceras fijas dentro de un área de altura limitada. Fecha, Vehículo y Operación siguen fijas.
-- Los iconos de operación y anticristalizante incorporado se muestran junto a la operación. El CSV conserva el campo de anticristalizante y los textos originales.
-- Iconos C3, F3 y M2; Otro es una interrogación. Ficha de vehículo con color opcional, blanco por defecto. El campo iconColor se sincroniza como parte de la ficha; los datos anteriores no necesitan migración.
-- Alertas independientes: verde con producto y pulgar cuando está dentro del umbral, ámbar con producto y triángulo si lo supera, gris sin referencia válida. Kilómetros restantes calculados como umbral menos distancia y redondeados a la centena más próxima. Es una estimación del umbral personal, no del nivel físico del depósito.
-
-## Cambios de v0.4.1
-
-- Fecha, Vehículo y Operación permanecen fijas durante el desplazamiento horizontal del historial.
-- Alertas visibles en Nueva operación e Historial, independientemente de los filtros de la tabla. Estado «Sin alertas» cuando no hay avisos; si faltan referencias válidas, se indica por vehículo y concepto.
-- Ambos contadores comparan el kilometraje válido más reciente de cualquier operación del mismo vehículo con el kilometraje válido más reciente de AdBlue o de AdBlue con anticristalizante, respectivamente. Los registros sin kilometraje no sustituyen una referencia anterior válida.
-- La mano ✋ identifica los kilómetros de depósito consignados manualmente, incluso si son cero. El CSV conserva el dato numérico.
-- La lógica de sincronización, estructura de datos y configuración Firebase no cambian.
-
-## Cambios incorporados en v0.4.0
-
-- En una operación AdBlue, casilla opcional «He añadido anticristalizante». Queda registrada en el historial, CSV y copias JSON. Para un registro antiguo sin ese campo, el valor se considera desconocido, no «No».
-- Alertas permanentes en la pantalla principal, sin notificaciones del sistema. Se muestran para todos los vehículos con «Tiene AdBlue» activado.
-- Aviso de AdBlue cuando han transcurrido más de 2.000 km desde el último registro AdBlue del vehículo. Aviso de anticristalizante cuando han transcurrido más de 1.000 km desde el último registro AdBlue con la casilla marcada.
-- La referencia de kilometraje actual es el último kilometraje válido informado según fecha y momento de creación de cualquier operación del mismo vehículo. Los avisos se actualizan al guardar, editar, borrar o sincronizar registros. Si no consta un registro anterior con kilometraje válido, se informa de que no se puede calcular (sin inventar kilómetros). Una recarga sin la casilla marcada no reinicia el contador de anticristalizante.
-- Menú > Umbrales de alertas: establece valores enteros positivos por vehículo, con valores iniciales de 2.000 y 1.000 km. Se guardan en la ficha del vehículo y se sincronizan con Firebase. Restablecer prepara los valores iniciales, pero deben guardarse.
-- Los formularios de revisión y limpieza de errores también permiten seleccionar establecimientos vinculados a su operación y «Genérico». Los registros anteriores sin establecimiento específico se muestran como Genérico, sin modificar los datos almacenados.
-- Actualización del control de caché: los recursos CSS y JavaScript llevan la versión en su URL; el service worker descarga los recursos de la nueva versión para evitar usar JavaScript antiguo con HTML nuevo.
-
-Los avisos se basan en datos registrados, no en medición del nivel de líquido ni en una recomendación del fabricante. Sigue las instrucciones del fabricante. El manual del Opel Vivaro C advierte que no se añadan aditivos al AdBlue: la casilla sirve para documentar lo que haya ocurrido y el umbral es un recordatorio personal, no una indicación de adición de productos.
+# Mis vehículos — v0.6.0
 
 ## Actualización
 
-1. Exporta una copia JSON en Copias > Exportar copia completa antes de actualizar. Conserva cualquier copia local independiente.
-2. Descomprime el ZIP y sube los archivos a la raíz del mismo repositorio GitHub. No subas el ZIP ni los JSON de respaldo.
-3. Tras finalizar GitHub Pages, abre la URL habitual. Comprueba que figura «Versión 0.5.0». Actualiza todos los dispositivos; si fuera preciso recarga con Ctrl + F5 en el ordenador. No borres datos del navegador ni reinstales la PWA.
-4. No necesitas cambiar Firebase, reglas, proyecto ni importar de nuevo los registros.
+1. Exporta una copia JSON completa en modo nube y conserva cualquier dato local independiente.
+2. Descomprime este ZIP y sube su contenido a la raíz del mismo repositorio GitHub. No publiques copias de seguridad.
+3. Comprueba que la URL habitual indica Versión 0.6.0. Si es necesario, recarga la página. No borres datos del navegador.
+4. Activa los proveedores de acceso y comprueba las reglas de seguridad según las instrucciones siguientes. No hace falta crear otro proyecto ni migrar datos.
+
+## Novedades
+
+- Nuevo nombre y lema; sección Ayuda y FAQ integrada en el menú.
+- Lápiz y papelera al comienzo de cada fila, con confirmación al eliminar; cuatro primeras columnas fijas. Control superior de desplazamiento y encabezados fijos se mantienen.
+- Presentación individual en historial: apodo, icono o ambos. Blanco por defecto y ambos para vehículos anteriores. Iconos de operación y vehículo en la cabecera del formulario, actualizados al cambiar los desplegables. Formulario móvil más compacto.
+- Icono anticristalizante con línea azul. El CSV mantiene las columnas textuales y los comentarios generales; la copia JSON contiene también los detalles de revisión.
+- Revisión: casillas de filtros, aceite y neumáticos con notas independientes de 50 caracteres. Comentario general de 250. En historial «Ver resumen» abre la edición de la revisión.
+- Alertas de mantenimiento independientes, opcionales, deshabilitadas hasta configurar un umbral positivo. Solo alertan al superar el intervalo con referencias válidas. Las referencias son por vehículo y por concepto; las revisiones sin casilla marcada no reinician el subcontador.
+- Métodos de acceso Google, enlace por correo y contraseña. Verificación de correo para registro por contraseña. No se modifica la identidad ni los documentos de las cuentas existentes.
+- Formulario de feedback con destinatario privado configurado en Formspree; no contiene una dirección de correo de destino en el código público. Hasta que se configure el ID, el envío está desactivado.
+- Copia previa a combinar: ahora guarda el estado actual de la nube antes de importar.
+
+## A. Activar acceso en Firebase
+
+En Firebase Console, mismo proyecto, Authentication → Sign-in method (Método de acceso): conserva Google activo. Habilita Email/Password (Correo electrónico/contraseña) y Email link (inicio de sesión sin contraseña) y guarda.
+En Authentication → Settings → Authorized domains, comprueba que tlr-gif.github.io está autorizado (sin ruta). Comprueba que Google sigue funcionando.
+Los enlaces y verificaciones requieren conexión; Firebase tiene cuotas, especialmente para los enlaces en el plan gratuito. Si un usuario tiene una cuenta previa, usa su método original. No se importan automáticamente datos entre identidades distintas.
+Prueba una cuenta de correo de prueba, verificando el correo, y prueba un enlace sin contraseña. La creación no da acceso a Firestore hasta verificar el correo.
+Documentación oficial: https://firebase.google.com/docs/auth/web/email-link-auth ; https://firebase.google.com/docs/auth/web/password-auth ; https://firebase.google.com/docs/auth/limits
+
+## B. Aislamiento de usuarios (obligatorio antes de compartir)
+
+En Firestore Database → Rules, revisa las reglas ya publicadas. El código usa users/{uid}/{colección}/{id}. Cada solicitud debe tener UID igual al dueño del espacio. Si las reglas son abiertas o permiten acceder a cualquier usuario autenticado, no compartas aún la app.
+
+Modelo mínimo para un proyecto dedicado exclusivamente a esta aplicación (revisar las reglas existentes antes de reemplazarlas):
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+  }
+}
+```
+Si hay otras aplicaciones o reglas, no las sustituyas automáticamente. No añadas un permiso general concurrente. La regla de propietario permite las transacciones actuales (incluida metadata) y deniega otros espacios. Prueba lectura y escritura propias y denegación de otra UID en el simulador de reglas y/o con dos cuentas de prueba. Si se desea una lista de invitados, puede restringirse adicionalmente en el servidor mediante email verificado autorizado; no se ha activado para evitar bloquear al propietario y no conocemos las direcciones de invitados. No uses una lista solamente en JavaScript. Documentación: https://firebase.google.com/docs/firestore/security/rules-conditions
+
+## C. Activar el formulario de feedback
+
+1. Crea una cuenta en https://formspree.io/ con el correo que recibirá los mensajes y verifícalo.
+2. Crea un formulario/proyecto y configura las notificaciones de envío para ese destinatario en el panel privado de Formspree. No actives una respuesta automática que revele tu dirección al usuario.
+3. Copia el ID del endpoint: si el servicio te proporciona https://formspree.io/f/abc123, el ID es abc123.
+4. Abre config.js en GitHub y reemplaza la cadena vacía por ese ID, por ejemplo:
+   const FEEDBACK_FORM_ID = "abc123";
+   No introduzcas el email ni otras credenciales.
+5. Guarda el cambio, espera a GitHub Pages y recarga conectado. Menú → Enviar feedback estará habilitado.
+6. Envía un mensaje de prueba y comprueba la bandeja de entrada. El formulario solo muestra confirmación cuando el servicio acepta la solicitud; la entrega final debe verificarse. Formspree puede aplicar límites o filtros antispam; activa sus protecciones según tus preferencias.
+El formulario comparte con Formspree el texto, categoría, versión y correo de respuesta opcional, nunca adjunta el historial automáticamente.
+Documentación: https://help.formspree.io/articles/building-your-form/submit-forms-with-javascript-ajax
 
 ## Compatibilidad
 
-Los documentos, identificadores, colecciones, reglas de seguridad, base local IndexedDB y estructura schema=1 se conservan. Se añaden los campos opcionales antiCrystal, alertAdblueKm y alertAntiCrystalKm. No hay migración destructiva ni escritura por abrir la aplicación. La v0.4.1 lee explícitamente los datos de las versiones anteriores. Exportar datos y volver a abrir la aplicación no modifica los registros existentes.
+Mismo proyecto Firebase, mismos identificadores, colecciones, esquema 1, IndexedDB y caché por cuenta. Los campos opcionales nuevos son historyDisplay, revisionKm, filtersKm, oilKm, tyresKm en vehículos y maintenance en revisiones. No hay migración destructiva ni escritura por abrir la aplicación. App y datos conservan los nombres e IDs internos, aunque cambie la marca visible. El mantenimiento no proporciona intervalos del fabricante. Sigue las instrucciones del fabricante sobre el uso de aditivos. El modo nube continúa requiriendo internet para escribir.
 
-## Prueba de aceptación
+## Comprobar antes de compartir
 
-- Crea o edita una operación AdBlue y marca la nueva casilla; confirma que se ve en el historial.
-- Con un registro marcado a 100.000 km y otro AdBlue sin marcar a 100.500, registra un kilometraje posterior de 101.001: solo se supera el umbral de anticristalizante. A 102.501 se superan ambos.
-- Cambia los umbrales desde el menú y comprueba la actualización en la pantalla principal y otro dispositivo.
-- Crea una revisión y limpieza de errores con establecimiento vinculado. Comprueba que pueden editarse, filtrarse y exportarse.
-- Comprueba que se conservan los repostajes, recargas, comentarios y revisiones anteriores.
-
-Sigue siendo necesario disponer de conexión para guardar en Firebase. La edición simultánea obsoleta no se sobrescribe y se conserva la protección por revisión de la v0.2.0.
-
-## Importación puntual desde hoja de cálculo
-
-Exporta primero una copia completa en modo nube. Se puede convertir una selección de filas de la hoja de cálculo a una copia JSON compatible (schema=1), utilizando los IDs de vehículos y establecimientos existentes. En modo nube, Copias > Combinar copia con Firebase añade registros nuevos sin sobrescribir los existentes. Revisa antes el total de registros nuevos; no uses Restaurar copia local ni subas copias al repositorio público.
+- Copia de seguridad, registros antiguos, editar/guardar y sincronizar.
+- Iniciar con Google original; alta por correo y contraseña verificada; enlace de acceso; cambio de dispositivo.
+- Dos cuentas de prueba aisladas por las reglas.
+- Crear revisión con distintas casillas y verificar alertas independientes cuando se superan umbrales.
+- Mostrar apodo, icono, ambos; cambio de iconos en formulario; scroll en pantalla móvil.
+- Ayuda y FAQ; configurar y probar envío de feedback.
