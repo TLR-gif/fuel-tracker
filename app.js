@@ -28,9 +28,10 @@ function derived(o){
 function number(id){const raw=$(id).value.trim().replace(",",".");if(!raw)return null;const n=Number(raw);if(!/^\d+(\.\d+)?$/.test(raw)||!Number.isFinite(n)||n<0)throw new Error("Introduce un número válido en "+$(id).labels?.[0]?.textContent);return n}
 function notice(msg="",error=false){$("status").textContent=msg;$("status").classList.toggle("error",error)}
 function guard(fn){return async e=>{e?.preventDefault();if(busy)return;busy=true;try{await fn(e)}catch(err){notice(err.message||"No se pudo completar la operación.",true)}finally{busy=false}}}
-async function commit(next,msg){await DB.save(next);data=next;render();notice(msg)}
-function navigate(to){page=to;editId=null;vehicleEdit=null;placeEdit=null;notice();render();$("menu").hidden=true;$("menuToggle").setAttribute("aria-expanded","false")}
+async function commit(next,msg){await saveData(next);data=next;render();notice(msg)}
+function navigate(to){if(busy)return;if(dirty&&!confirm("¿Descartar cambios sin guardar?"))return;page=to;editId=null;vehicleEdit=null;placeEdit=null;notice();render();$("menu").hidden=true;$("menuToggle").setAttribute("aria-expanded","false")}
 function render(){
+  dirty=false;
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));
   if(page==="new")return renderOperation();
   if(page==="history")return renderHistory();
@@ -39,8 +40,8 @@ function render(){
   if(page==="settings")return renderSettings();
 }
 function renderOperation(){
-  const old=data.operations.find(o=>o.id===editId);
-  const op=old?.op||OPS[0],vid=old?.vehicleId||selection||data.vehicles[0]?.id||"";
+  const old=data.operations.find(o=>o.id===editId),draftId=old?.id||uid();
+  const op=old?.op||OPS[0],vid=old?.vehicleId||(vehicle(selection)?selection:"")||data.vehicles[0]?.id||"";
   $("content").innerHTML='<div class="panel"><h2>'+(old?"Editar operación":"Nueva operación")+'</h2>'+
     (!data.vehicles.length?'<p class="muted">Antes de registrar una operación, crea tu primer vehículo.</p><button id="firstVehicle">Crear vehículo</button>':
     '<form id="opForm"><div class="fields">'+select("op","Operación",OPS,op)+select("vehicle","Vehículo",data.vehicles.map(v=>[v.id,v.name]),vid)+
@@ -54,13 +55,13 @@ function renderOperation(){
   showOpFields(old);
   $("opForm").onsubmit=guard(async()=>{
     if($("op").value!=="Repostaje")throw new Error("Los campos de esta operación se definirán más adelante.");
-    const v=vehicle($("vehicle").value);
-    const o={id:old?.id||uid(),created:old?.created||Date.now(),date:$("date").value,vehicleId:v.id,op:$("op").value,concept:v.fuel,establishmentId:$("establishment").value,consumption:number("consumption"),odometer:number("odometer"),liters:number("liters"),price:number("price"),manualDistance:$("distance").readOnly?null:number("distance")};
+    const v=vehicle($("vehicle").value);if(!v)throw Error("Selecciona un vehículo válido.");
+    const o={...old,id:draftId,created:old?.created||Date.now(),date:$("date").value,vehicleId:v.id,op:$("op").value,concept:v.fuel,establishmentId:$("establishment").value,consumption:number("consumption"),odometer:number("odometer"),liters:number("liters"),price:number("price"),manualDistance:$("distance").readOnly?null:number("distance")};
     if(old&&old.vehicleId===v.id&&old.op===o.op)o.concept=old.concept;
     const prev=previous(o);
     if(o.odometer!=null&&prev&&o.odometer<prev.odometer&&o.manualDistance==null)throw new Error("El kilometraje es inferior al anterior. Corrígelo o introduce los km depósito manualmente.");
     selection=v.id; const next=structuredClone(data);next.operations=next.operations.filter(r=>r.id!==o.id);next.operations.push(o);
-    await DB.save(next);data=next;page=old?"history":"new";editId=null;render();notice(old?"Operación actualizada.":"Operación guardada.");
+    await saveData(next);data=next;page=old?"history":"new";editId=null;render();notice(old?"Operación actualizada.":"Operación guardada.");
   });
 }
 function showOpFields(old){
@@ -94,24 +95,24 @@ function updateOp(){
   $("cost").textContent=d.cost==null?"—":fmt(d.cost,3)+" €";
 }
 function renderVehicles(){
-  const old=vehicle(vehicleEdit);
+  const old=vehicle(vehicleEdit),draftId=old?.id||uid();
   $("content").innerHTML='<div class="panel"><h2>Vehículos</h2><div class="entries">'+(data.vehicles.length?data.vehicles.map(v=>'<div class="entry"><div><strong>'+esc(v.name)+'</strong><span class="muted">'+esc([v.type,v.fuel,v.plate,v.adblue?"AdBlue":""].filter(Boolean).join(" · "))+'</span></div><div class="actions"><button class="secondary" data-vehicle="'+esc(v.id)+'">Editar</button><button class="danger" data-delete-vehicle="'+esc(v.id)+'">Eliminar</button></div></div>').join(""):'<p class="muted">No hay vehículos registrados.</p>')+
     '</div><h3>'+(old?"Editar vehículo":"Nuevo vehículo")+'</h3><form id="vehicleForm"><div class="fields">'+select("type","Tipo *",TYPES,old?.type||TYPES[0])+input("name","Apodo *",old?.name,'required maxlength="80"')+select("fuel","Combustible",[["","Sin especificar"],...FUELS.slice(1)],old?.fuel||"")+input("plate","Matrícula",old?.plate,'maxlength="30"')+'<div class="full check-list"><label><input id="adblue" type="checkbox" '+(old?.adblue?"checked":"")+'> Tiene AdBlue</label></div></div><div class="actions"><button>Guardar vehículo</button>'+(old?'<button type="button" id="cancelVehicle" class="secondary">Cancelar</button>':'')+'</div></form></div>';
   document.querySelectorAll("[data-vehicle]").forEach(b=>b.onclick=()=>{vehicleEdit=b.dataset.vehicle;render()});
   document.querySelectorAll("[data-delete-vehicle]").forEach(b=>b.onclick=guard(async()=>{let id=b.dataset.deleteVehicle;if(data.operations.some(o=>o.vehicleId===id))throw new Error("Este vehículo tiene operaciones y no se puede eliminar.");if(!confirm("¿Eliminar este vehículo?"))return;const next=structuredClone(data);next.vehicles=next.vehicles.filter(v=>v.id!==id);if(selection===id)selection="";vehicleEdit=null;await commit(next,"Vehículo eliminado.")}));
   if(old)$("cancelVehicle").onclick=()=>{vehicleEdit=null;render()};
   $("vehicleForm").onsubmit=guard(async()=>{const name=$("name").value.trim();if(!name)throw new Error("El apodo es obligatorio.");if(data.vehicles.some(v=>v.id!==old?.id&&norm(v.name)===norm(name)))throw new Error("Ya existe un vehículo con ese apodo.");
-    const v={id:old?.id||uid(),type:$("type").value,name,fuel:$("fuel").value,plate:$("plate").value.trim(),adblue:$("adblue").checked};const next=structuredClone(data);next.vehicles=next.vehicles.filter(r=>r.id!==v.id);next.vehicles.push(v);selection=v.id;vehicleEdit=null;await commit(next,"Vehículo guardado.")});
+    const v={...old,id:draftId,type:$("type").value,name,fuel:$("fuel").value,plate:$("plate").value.trim(),adblue:$("adblue").checked};const next=structuredClone(data);next.vehicles=next.vehicles.filter(r=>r.id!==v.id);next.vehicles.push(v);selection=v.id;vehicleEdit=null;await commit(next,"Vehículo guardado.")});
 }
 function renderPlaces(){
-  const old=place(placeEdit);
+  const old=place(placeEdit),draftId=old?.id||uid();
   $("content").innerHTML='<div class="panel"><h2>Establecimientos</h2><div class="entries"><div class="entry"><div><strong>Genérico</strong><span class="muted">Disponible para todas las operaciones</span></div></div>'+
     data.places.map(p=>'<div class="entry"><div><strong>'+esc(p.name)+'</strong><span class="muted">'+esc(p.ops.join(" · "))+'</span></div><div class="actions"><button class="secondary" data-place="'+esc(p.id)+'">Editar</button><button class="danger" data-delete-place="'+esc(p.id)+'">Eliminar</button></div></div>').join("")+
     '</div><h3>'+(old?"Editar establecimiento":"Nuevo establecimiento")+'</h3><form id="placeForm">'+input("placeName","Apodo *",old?.name,'required maxlength="100"')+'<div class="check-list" style="margin-top:12px"><span class="field-label">Tipos de operación *</span>'+OPS.map(op=>'<label><input type="checkbox" name="ops" value="'+esc(op)+'" '+((old?.ops||["Repostaje"]).includes(op)?"checked":"")+'> '+esc(op)+'</label>').join("")+'</div><div class="actions"><button>Guardar establecimiento</button>'+(old?'<button id="cancelPlace" class="secondary" type="button">Cancelar</button>':'')+'</div></form></div>';
   document.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{placeEdit=b.dataset.place;render()});
   document.querySelectorAll("[data-delete-place]").forEach(b=>b.onclick=guard(async()=>{let id=b.dataset.deletePlace;if(data.operations.some(o=>o.establishmentId===id))throw new Error("Este establecimiento tiene operaciones y no se puede eliminar.");if(!confirm("¿Eliminar este establecimiento?"))return;let next=structuredClone(data);next.places=next.places.filter(p=>p.id!==id);placeEdit=null;await commit(next,"Establecimiento eliminado.")}));
   if(old)$("cancelPlace").onclick=()=>{placeEdit=null;render()};
-  $("placeForm").onsubmit=guard(async()=>{const name=$("placeName").value.trim(),ops=[...document.querySelectorAll('[name="ops"]:checked')].map(e=>e.value);if(!name||!ops.length)throw new Error("Introduce un apodo y al menos un tipo de operación.");if(norm(name)==="genérico"||data.places.some(p=>p.id!==old?.id&&norm(p.name)===norm(name)))throw new Error("El apodo ya existe.");const p={id:old?.id||uid(),name,ops};const next=structuredClone(data);next.places=next.places.filter(x=>x.id!==p.id);next.places.push(p);placeEdit=null;await commit(next,"Establecimiento guardado.")});
+  $("placeForm").onsubmit=guard(async()=>{const name=$("placeName").value.trim(),ops=[...document.querySelectorAll('[name="ops"]:checked')].map(e=>e.value);if(!name||!ops.length)throw new Error("Introduce un apodo y al menos un tipo de operación.");if(norm(name)==="genérico"||data.places.some(p=>p.id!==old?.id&&norm(p.name)===norm(name)))throw new Error("El apodo ya existe.");const p={...old,id:draftId,name,ops};const next=structuredClone(data);next.places=next.places.filter(x=>x.id!==p.id);next.places.push(p);placeEdit=null;await commit(next,"Establecimiento guardado.")});
 }
 const columns=[["date","Fecha"],["vehicle","Vehículo"],["op","Operación"],["concept","Concepto"],["consumption","L/100 manual"],["odometer","Km totales"],["distance","Km depósito"],["liters","Litros"],["price","Total (€)"],["establishment","Establecimiento"],["unit","€/L"],["real","L/100 real"],["cost","€/km"]];
 function row(o){return {...o,...derived(o),vehicle:vehicle(o.vehicleId)?.name||"",establishment:placeName(o.establishmentId)}}
@@ -147,12 +148,23 @@ function validBackup(d){
  return d;
 }
 function renderSettings(){
- $("content").innerHTML='<div class="panel"><h2>Copias y ajustes</h2><h3>Copia de seguridad</h3><p class="muted">Descarga todos tus vehículos, establecimientos y operaciones en un archivo JSON. Guárdalo fuera del navegador.</p><button id="backup">Exportar copia completa</button><hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>Restaurar copia</h3><p class="muted">La importación sustituye los datos actuales. Exporta una copia antes de continuar.</p><input type="file" id="restoreFile" accept=".json,application/json"><div class="actions"><button id="restore" class="danger">Restaurar copia</button></div><hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>Almacenamiento</h3><p class="muted">No existe sincronización automática entre dispositivos. No subas las copias a un repositorio público.</p><p>'+data.vehicles.length+' vehículo(s) · '+data.places.length+' establecimiento(s) · '+data.operations.length+' operación(es)</p></div>';
+ const cloud=mode==="cloud";
+ $("content").innerHTML='<div class="panel"><h2>Copias y ajustes</h2><h3>Copia de seguridad</h3><p class="muted">Descarga todos los registros del modo activo ('+(cloud?"nube":"local")+') en JSON. Guarda la copia fuera del navegador.</p><button id="backup">Exportar copia completa</button><hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>'+(cloud?"Importar copia sin borrar":"Restaurar copia local")+'</h3><p class="muted">'+(cloud?"Se añaden únicamente registros nuevos. Los registros existentes no se sobrescriben; los conflictos se muestran antes de importar.":"La restauración local sustituye los datos locales; exporta una copia antes. No afecta a Firebase.")+'</p><input type="file" id="restoreFile" accept=".json,application/json"><div class="actions"><button id="restore" class="'+(cloud?"primary":"danger")+'">'+(cloud?"Combinar copia con Firebase":"Restaurar copia local")+'</button></div>'+
+ (cloud?'<hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><h3>Datos locales de este dispositivo</h3><p class="muted">Importa los datos de la versión 0.1.0. Conservamos la base local original incluso después de importar. Los IDs ya existentes no se duplican.</p><div class="actions"><button id="importLocal">Importar datos locales</button><button id="backupLocal" class="secondary">Exportar copia local original</button></div>':'')+
+ '<hr style="border:0;border-top:1px solid #d4e0e0;margin:22px 0"><p class="muted">'+(cloud?"La edición en Firebase necesita conexión. Los datos se sincronizan al confirmar cada cambio. No subas copias al repositorio público.":"El modo local no sincroniza. Conecta con Google para usar la nube.")+'</p><p>'+data.vehicles.length+' vehículo(s) · '+data.places.length+' establecimiento(s) · '+data.operations.length+' operación(es)</p></div>';
  $("backup").onclick=()=>download("vehiculos-copia-"+today()+".json",JSON.stringify(data,null,2),"application/json");
- $("restore").onclick=guard(async()=>{const file=$("restoreFile").files[0];if(!file)throw new Error("Selecciona una copia JSON.");let next;try{next=validBackup(JSON.parse(await file.text()))}catch(err){throw new Error("No se pudo leer la copia: "+err.message)}if(!confirm("¿Sustituir todos los datos actuales por esta copia?"))return;selection="";await commit(next,"Copia restaurada.")});
+ $("restore").onclick=guard(async()=>{const file=$("restoreFile").files[0];if(!file)throw Error("Selecciona una copia JSON.");let next;try{next=validBackup(JSON.parse(await file.text()))}catch(err){throw Error("No se pudo leer la copia: "+err.message)}
+ if(cloud){await mergeIntoCloud(next);return}
+ if(!confirm("¿Sustituir todos los datos locales por esta copia? Firebase no se modificará."))return;
+ download("fuel-tracker-antes-de-restaurar-"+today()+".json",JSON.stringify(data,null,2),"application/json");
+ selection="";await commit(next,"Copia local restaurada.")});
+ if(cloud){
+  $("importLocal").onclick=guard(async()=>{const legacy=await DB.load();await mergeIntoCloud(legacy)});
+  $("backupLocal").onclick=guard(async()=>download("fuel-tracker-local-original-"+today()+".json",JSON.stringify(await DB.load(),null,2),"application/json"));
+ }
 }
 async function start(){
- try{data=await DB.load();document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>navigate(b.dataset.page));$("menuToggle").onclick=()=>{const m=$("menu");m.hidden=!m.hidden;$("menuToggle").setAttribute("aria-expanded",String(!m.hidden))};render();if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(()=>notice("No se ha podido habilitar el funcionamiento sin conexión.",true))}
+ try{data=await DB.load();document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>navigate(b.dataset.page));$("menuToggle").onclick=()=>{const m=$("menu");m.hidden=!m.hidden;$("menuToggle").setAttribute("aria-expanded",String(!m.hidden))};render();$("content").addEventListener("input",e=>{if(e.target.closest("form"))dirty=true});$("content").addEventListener("change",e=>{if(e.target.closest("form"))dirty=true});startSync().catch(e=>notice(e.message,true));if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("./sw.js").catch(()=>notice("No se ha podido habilitar el funcionamiento sin conexión.",true))}
  catch(err){$("content").textContent="No se pudo abrir la base de datos. Utiliza un navegador compatible y habilita el almacenamiento local.";notice(err.message,true)}
 }
 start();

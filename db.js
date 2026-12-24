@@ -13,18 +13,18 @@ const DB = (() => {
     });
     return connection;
   }
-  async function load(){
+  async function load(cacheKey=key){
     const db=await open();
     return new Promise((resolve,reject)=>{
-      const req=db.transaction(store,"readonly").objectStore(store).get(key);
+      const req=db.transaction(store,"readonly").objectStore(store).get(cacheKey);
       req.onsuccess=()=>resolve(req.result||empty());req.onerror=()=>reject(req.error);
     });
   }
-  async function save(data){
+  async function save(data,cacheKey=key){
     const db=await open();
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(store,"readwrite");
-      tx.objectStore(store).put(data,key);
+      tx.objectStore(store).put(data,cacheKey);
       tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Guardado cancelado"));
     });
   }
